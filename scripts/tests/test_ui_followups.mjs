@@ -997,3 +997,47 @@ for (const v of ['totalDue', 'genDue', 'isaDue']) assert.match(cobaltSource, new
   assert.doesNotMatch(cobaltSource, /<small>최신 조회 미확인 · 화면 가격은 이전 값일 수 있습니다\.<\/small>/, '시세 못 받은 종목마다 같은 문장을 되풀이하지 않는다')
 }
 console.log('PASS: 2026-12-12 전체 다시 점검')
+
+// 2026-12-12 깊은 점검 — 계좌 트리 한 줄 합치기(사용자 결정)·좁은 창 잘림 5곳·ETF 없는 소유주 빈 화면
+{
+  const ctx = { Math, cbEsc: v => String(v), cbDisp: v => String(v), cbOwnerColor: () => '#000' }
+  vm.createContext(ctx)
+  vm.runInContext(extractFunction(financeSource, 'finAccountTree') + '\n' + extractFunction(financeSource, 'finTreeHtml'), ctx)
+  const row = (owner, broker, acc, value) => ({ owner, broker, acc, value, dividend: 0, share: value / 10, type: acc === 'ISA' ? 'ISA' : '일반', tone: 'ok' })
+  const tree = ctx.finAccountTree([row('본인', 'A', '일반', 30), row('본인', 'A', 'ISA', 10), row('본인', 'B', '일반', 20), row('아내', 'C', '일반', 15), row('아내', 'C', 'ISA', 5), row('자녀1', 'D', '증여', 8)])
+  const html = ctx.finTreeHtml(tree, 88, { head: [], cells: (n, level) => [`<span data-level="${level}">${n.value}</span>`], accountAttrs: (a, idx) => ` data-idx="${idx}"` })
+  const rows = [...html.matchAll(/<div class="fin-tree-row ([^"]+)"[^>]*>([\s\S]*?)<\/div>/g)].map(m => m[1] + ' :: ' + m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim())
+  // 본인(증권사 2개): 소유주 줄 · A증권 줄 · 계좌 2줄 · 'B ■ 일반' 한 줄 / 아내(증권사 1개·계좌 2개): '아내 C' 줄 · 계좌 2줄 / 자녀1(계좌 1개): 소유주 줄 하나
+  assert.deepEqual(rows.filter(r => !r.startsWith('head')), [
+    'lv0 :: 본인 계좌 3개 60',
+    'lv1 :: A 40',
+    'lv2 is-acc :: 일반 30',
+    'lv2 is-acc :: ISA 10',
+    'lv2 is-merged is-acc :: B 일반 20',
+    'lv0 :: 아내 C 계좌 2개 20',
+    'lv2 is-acc :: 일반 15',
+    'lv2 is-acc :: ISA 5',
+    'lv0 is-acc :: 자녀1 D 증여 8',
+  ], '아래 줄이 하나뿐인 단계는 위 줄에 합친다 — 같은 평가액이 두세 줄 반복되지 않는다')
+  assert.deepEqual([...html.matchAll(/data-idx="(\d+)"/g)].map(m => Number(m[1])), [0, 1, 2, 3, 4, 5], '합쳐도 계좌 순서(펼침 키)는 그대로')
+  assert.equal((html.match(/data-level="account"/g) || []).length, 6, '합친 줄 값은 그 계좌 줄 값(새 계산 없음)')
+  assert.match(workspaceSource, /\.fin-tree\.is-acct \.fin-tree-row\.is-acc\{cursor:pointer\}/, '합친 줄도 누르면 종목이 펼쳐진다')
+  // 좁은 창 잘림
+  assert.match(workspaceSource, /@media\(min-width:769px\) and \(max-width:900px\)\{\.mtl-tr\{grid-template-columns:minmax\(80px,1\.2fr\) 50px 50px 52px 58px minmax\(92px,1fr\) 80px;gap:6px\}\}/, "매크로 비중 표는 769~900px 에서도 '넣을 돈' 칸이 패널 안")
+  assert.match(workspaceSource, /\.chs-recent\{[^}]*min-width:min\(100%,150px\)/, "차트 공부 '최근' 칩은 칩 하나 폭이 안 남으면 다음 줄로(8px 로 눌려 안 보였다)")
+  assert.match(workspaceSource, /\.cal-sum-card>small,\.etf-kpi>small\{white-space:normal;text-overflow:clip;word-break:keep-all\}/, '일정 요약·ETF 지표 아랫줄은 말줄임 대신 줄바꿈')
+  const risk = fs.readFileSync(new URL('../../pages/risk.js', import.meta.url), 'utf8')
+  assert.match(risk, /<div class="cb-risk-row-desc"><span data-overflow-tip="\$\{cbEsc\(desc\)\}">/, '리스크 설명이 두 줄에서 잘리면 말풍선으로 전체를 본다')
+  // updateOverflowTooltip: 줄 수 제한으로 아래가 잘린 칸도 잘림
+  const tipCtx = { getComputedStyle: el => ({ webkitLineClamp: el.clamp }) }
+  vm.createContext(tipCtx)
+  vm.runInContext(extractFunction(scriptSource, 'updateOverflowTooltip'), tipCtx)
+  const cell = (clamp, sh) => { const attrs = new Map([['data-overflow-tip', '전체 설명']]); return { clamp, scrollWidth: 100, clientWidth: 100, scrollHeight: sh, clientHeight: 35, attrs, querySelectorAll: () => [], setAttribute: (k, v) => attrs.set(k, v), removeAttribute: k => attrs.delete(k), getAttribute: k => attrs.get(k) } }
+  assert.equal(tipCtx.updateOverflowTooltip(cell('2', 52)), true, '두 줄 제한에서 셋째 줄이 잘리면 말풍선')
+  assert.equal(tipCtx.updateOverflowTooltip(cell('none', 52)), false, '줄 수 제한이 없는 칸의 세로 넘침은 말풍선으로 보지 않는다')
+  assert.equal(tipCtx.updateOverflowTooltip(cell('2', 35)), false, '다 보이면 말풍선 없음')
+  const etf = fs.readFileSync(new URL('../../etf-explorer.js', import.meta.url), 'utf8')
+  assert.match(etf, /if\(!m\.funds\.length&&typeof cbEmptyHtml==='function'\)\{[\s\S]*?보유 ETF가 없습니다[\s\S]*?return;\n  \}/, 'ETF 없는 소유주는 빈 칸 여섯 개 대신 빈 화면 한 벌')
+  assert.doesNotMatch(etf, /선택한 구성원에게 보유 ETF가 없습니다/, '예전 한 줄 안내는 없앴다')
+}
+console.log('PASS: 2026-12-12 깊은 점검')

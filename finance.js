@@ -575,19 +575,37 @@ function finTreeHtml(tree,total,cfg){
   const branch=last=>`<i class="fin-tree-br${last?' is-last':''}"></i>`;
   const pass=on=>`<i class="fin-tree-br is-pass${on?'':' is-none'}"></i>`;
   const cells=(node,level)=>cfg.cells(node,level).join('');
+  // 아래 줄이 하나뿐인 단계는 위 줄에 합친다 — 계좌가 하나뿐인 증권사, 증권사가 하나뿐인 소유주는
+  // 같은 평가액·비중·손익이 두세 줄 겹쳐 보였다(2026-12-12 점검). 합친 줄은 이름 칸에 '증권사 ■ 계좌'를 함께 쓰고
+  // 값은 그 계좌 줄 값 그대로다(합계 = 아래 줄 값, 새 계산 없음). 계좌 줄 순서(accIdx)는 합쳐도 같다.
+  const accName=(a,idx)=>`<i class="fin-tree-kind ${typeCls(a.type)}"></i>${cfg.accountName?cfg.accountName(a,idx):`<b>${cbEsc(a.acc)}</b>`}`;
+  const accRow=(a,idx,cls,lead)=>`<div class="fin-tree-row ${cls} is-acc"${cfg.accountAttrs?cfg.accountAttrs(a,idx):''}><span class="fin-tree-name">${lead}${accName(a,idx)}</span>${cells(a,'account')}</div>`;
+  const kidRows=(kids,lead)=>kids.map((h,hi)=>`<div class="fin-tree-row lv3"><span class="fin-tree-name">${lead}${branch(hi===kids.length-1)}${cfg.holdingName(h)}</span>${cells(h,'holding')}</div>`).join('');
   let rowsHtml='', accIdx=0;
   tree.forEach(o=>{
-    rowsHtml+=`<div class="fin-tree-row lv0"><span class="fin-tree-name"><i class="fin-tree-dot" style="background:${cbOwnerColor(o.owner)}"></i><b>${cbEsc(o.owner)}</b><small>계좌 ${o.count}개</small></span>${cells(o,'owner')}</div>`;
+    const ownerHead=`<i class="fin-tree-dot" style="background:${cbOwnerColor(o.owner)}"></i><b>${cbEsc(o.owner)}</b>`;
+    const oneBroker=o.brokers.length===1, onlyB=o.brokers[0];
+    if(oneBroker&&onlyB.accounts.length===1){
+      // 소유주 → 증권사 → 계좌가 한 줄씩뿐(예: 자녀1 · 미래에셋 · 증여) — 소유주 줄 하나로.
+      const a=onlyB.accounts[0], idx=accIdx++, kids=cfg.children?cfg.children(a,idx):[];
+      rowsHtml+=accRow(a,idx,'lv0',`${ownerHead}<span class="fin-tree-sub">${cbEsc(onlyB.broker)}</span>`)+kidRows(kids,'');
+      return;
+    }
+    rowsHtml+=`<div class="fin-tree-row lv0"><span class="fin-tree-name">${ownerHead}${oneBroker?`<span class="fin-tree-sub">${cbEsc(onlyB.broker)}</span>`:''}<small>계좌 ${o.count}개</small></span>${cells(o,'owner')}</div>`;
     o.brokers.forEach((b,bi)=>{
       const lastB=bi===o.brokers.length-1;
-      rowsHtml+=`<div class="fin-tree-row lv1"><span class="fin-tree-name">${branch(lastB)}<span>${cbEsc(b.broker)}</span></span>${cells(b,'broker')}</div>`;
+      // 증권사가 하나뿐이면 증권사 이름은 소유주 줄에 있고, 계좌가 소유주 바로 아래 가지로 온다.
+      const lead=oneBroker?'':pass(!lastB);
+      if(!oneBroker&&b.accounts.length===1){
+        const a=b.accounts[0], idx=accIdx++, kids=cfg.children?cfg.children(a,idx):[];
+        rowsHtml+=accRow(a,idx,'lv2 is-merged',`${branch(lastB&&!kids.length)}<span class="fin-tree-sub">${cbEsc(b.broker)}</span>`)+kidRows(kids,pass(!lastB));
+        return;
+      }
+      if(!oneBroker) rowsHtml+=`<div class="fin-tree-row lv1"><span class="fin-tree-name">${branch(lastB)}<span>${cbEsc(b.broker)}</span></span>${cells(b,'broker')}</div>`;
       b.accounts.forEach((a,ai)=>{
         const lastA=ai===b.accounts.length-1, idx=accIdx++;
         const kids=cfg.children?cfg.children(a,idx):[];
-        rowsHtml+=`<div class="fin-tree-row lv2"${cfg.accountAttrs?cfg.accountAttrs(a,idx):''}><span class="fin-tree-name">${pass(!lastB)}${branch(lastA&&!kids.length)}<i class="fin-tree-kind ${typeCls(a.type)}"></i>${cfg.accountName?cfg.accountName(a,idx):`<b>${cbEsc(a.acc)}</b>`}</span>${cells(a,'account')}</div>`;
-        kids.forEach((h,hi)=>{
-          rowsHtml+=`<div class="fin-tree-row lv3"><span class="fin-tree-name">${pass(!lastB)}${pass(!lastA)}${branch(hi===kids.length-1)}${cfg.holdingName(h)}</span>${cells(h,'holding')}</div>`;
-        });
+        rowsHtml+=accRow(a,idx,'lv2',`${lead}${branch(lastA&&!kids.length)}`)+kidRows(kids,`${lead}${pass(!lastA)}`);
       });
     });
   });

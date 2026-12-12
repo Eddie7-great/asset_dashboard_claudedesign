@@ -818,7 +818,9 @@ function updateOverflowTooltip(el){
   if (!el) return false;
   const watches = el.querySelectorAll('[data-overflow-watch]');
   const targets = watches.length ? Array.from(watches) : [el];
-  const clipped = targets.some(node=>node.scrollWidth > node.clientWidth + 1);
+  // 가로 말줄임뿐 아니라 줄 수 제한(-webkit-line-clamp)으로 아래가 잘린 설명도 잘림으로 본다(2026-12-12 리스크 설명 2줄).
+  const clamped = node => node.scrollHeight > node.clientHeight + 1 && typeof getComputedStyle==='function' && (getComputedStyle(node).webkitLineClamp||'none')!=='none';
+  const clipped = targets.some(node=>node.scrollWidth > node.clientWidth + 1 || clamped(node));
   if (clipped) el.setAttribute('data-tip', el.getAttribute('data-overflow-tip') || '');
   else el.removeAttribute('data-tip');
   return clipped;

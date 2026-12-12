@@ -1435,6 +1435,13 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .fin-tree-share>.cb-num,.fin-tree-share>b{width:46px;text-align:right;flex:none}
 .fin-tree-diag{display:flex;align-items:center;gap:9px;min-width:0;padding:6px 0}
 .fin-tree-diag>span{font-size:var(--fs-cap);line-height:1.45;color:var(--mut);word-break:keep-all}
+/* 아래 줄이 하나뿐이라 위 줄에 합친 줄(finTreeHtml) — 이름 칸에 증권사(흐린 글자) ■ 계좌를 함께 쓴다 */
+.fin-tree-sub{font-weight:500;color:var(--mut);margin-right:8px}
+.fin-tree-row.lv0>.fin-tree-name>.fin-tree-sub{margin:0 1px 0 3px}
+.fin-tree-row.lv0.is-acc>.fin-tree-name>.fin-tree-kind{margin-right:0}
+.fin-tree-row.lv0.is-acc>.fin-tree-name>.acct-kind-chip,.fin-tree-row.lv0.is-acc>.fin-tree-name>.acct-stale-chip,.fin-tree-row.lv0.is-acc>.fin-tree-name>.fin-tree-caret{margin-left:1px}
+.fin-tree-row.lv0 .fin-tree-bar>i{background:var(--tx)}
+.fin-tree-row.lv0 .fin-tree-diag>span,.fin-tree-row.lv0 .acct-kind-chip,.fin-tree-row.lv0 .acct-stale-chip{font-weight:400}
 @media(max-width:768px){
   .fin-tree{min-width:0;display:block}
   .fin-tree-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px;padding:7px 0}
@@ -1872,9 +1879,9 @@ button,input,select,textarea{font-family:var(--font-ui)}
    이름 · 평가액 · 비중 · 평가손익 · 연 배당 · 종목 수. 계좌 줄을 누르면 종목 줄(lv3)이 펼쳐진다. */
 .fin-tree.is-acct{grid-template-columns:minmax(240px,max-content) minmax(116px,1fr) minmax(130px,1fr) minmax(172px,1.2fr) minmax(116px,1fr) minmax(44px,.4fr)}
 .fin-tree.is-acct .fin-tree-row>span:nth-child(5),.fin-tree.is-acct .fin-tree-row>span:nth-child(6){text-align:right}
-.fin-tree.is-acct .fin-tree-row.lv2{cursor:pointer}
-.fin-tree.is-acct .fin-tree-row.lv2:hover{background:var(--hover)}
-.fin-tree.is-acct .fin-tree-row.lv2[aria-expanded="true"]{background:var(--accSoft)}
+.fin-tree.is-acct .fin-tree-row.is-acc{cursor:pointer}
+.fin-tree.is-acct .fin-tree-row.is-acc:hover{background:var(--hover)}
+.fin-tree.is-acct .fin-tree-row.is-acc[aria-expanded="true"]{background:var(--accSoft)}
 .fin-tree-row.lv3{min-height:34px;font-size:var(--fs-cap);color:var(--mut)}
 .fin-tree-row.lv3 .acct-asset b{font-weight:600;color:var(--tx)}
 .fin-tree-row.lv3 .acct-asset small{color:var(--lab)}
@@ -2409,7 +2416,7 @@ body{font-variant-numeric:tabular-nums}
 .chs-search .trd-chip{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chs-form input{flex:1;min-width:0;height:var(--btn-h)}
 /* 최근 조회는 검색·비교와 같은 줄, 오른쪽 끝에 붙여 비교 체크와 띄운다(2026-11-26 사용자 요청) — 남는 폭만 쓰고, 모자라면 칩이 줄어들며 이름 끝을 줄인다 */
-.chs-recent{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 0;min-width:0;margin-left:24px;flex-wrap:nowrap;overflow:hidden;font-size:var(--fs-cap);color:var(--lab)}
+.chs-recent{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 0;min-width:min(100%,150px);margin-left:24px;flex-wrap:nowrap;overflow:hidden;font-size:var(--fs-cap);color:var(--lab)}
 .chs-recent>.trd-chip{flex:0 1 auto;min-width:56px}
 .chs-recent>span{margin-right:2px;flex:none}
 /* 좁은 폭(휴대폰·좁은 창)은 '최근'을 연습 줄 아래 제 줄로 — 한 줄에 끼우면 '최근' 글자와 종목 이름이 잘렸다(2026-12-10) */
@@ -2893,6 +2900,8 @@ i.real{background:var(--acc)}
 .holdings-kpi>span,.cal-sum-card>.cal-kind,.cf-fixed-summary-label,.cb-tax-card-title{font-size:var(--fs-body);font-weight:500;color:var(--mut);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .holdings-kpi>b,.cal-sum-card>b,.cf-fixed-summary-value,.cb-tax-card-hero-line>b{flex:none;display:block;margin:0;font:800 var(--fs-title)/1.15 var(--font-num);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .holdings-kpi>small,.cal-sum-card>small,.cf-fixed-summary-notes,.cf-fixed-summary-card>.cf-fixed-summary-note{margin-top:auto;font-size:var(--fs-cap);font-weight:400;line-height:1.35;color:var(--lab);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 일정 요약 카드·ETF 지표 카드 아랫줄은 금액·식이 들어 있어 말줄임 대신 줄을 바꾼다(2026-12-12 — 1180px 일정 '세전 추정 · 확정 지급액 아…', 휴대폰 ETF '매입금액 ₩4,740,…') */
+.cal-sum-card>small,.etf-kpi>small{white-space:normal;text-overflow:clip;word-break:keep-all}
 .cf-fixed-summary-notes>.cf-fixed-summary-note{margin-top:0}
 @media(min-width:1700px){.holdings-kpi>b,.cal-sum-card>b,.cf-fixed-summary-value{font-size:var(--fs-kpi)}}
 @media(max-width:768px){.holdings-kpi,.cal-sum-card,.cf-fixed-summary-card{padding:12px}}
@@ -3000,6 +3009,8 @@ details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
   .mtl-tr>.mtl-why{grid-column:1/-1;padding-left:16px}
   .mtl-th>span:last-child{display:none}
 }
+/* 769~900px — 위 최소 폭 합(596px)이 표 폭(약 514px)보다 커 '넣을 돈' 칸이 패널 밖으로 잘렸다(2026-12-12). 칸·틈을 줄여 한 줄에 넣는다 */
+@media(min-width:769px) and (max-width:900px){.mtl-tr{grid-template-columns:minmax(80px,1.2fr) 50px 50px 52px 58px minmax(92px,1fr) 80px;gap:6px}}
 @media(max-width:900px){.mtl-cls-head{display:none}.mtl-cls-row{grid-template-columns:minmax(0,1fr) auto}.mtl-cls-row>span:nth-child(3){grid-column:1/-1}.mtl-cls-row>span:nth-child(4):empty{display:none}}
 @media(max-width:768px){
   .mtl-nums{grid-template-columns:repeat(2,minmax(0,1fr))}

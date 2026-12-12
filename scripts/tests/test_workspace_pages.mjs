@@ -123,7 +123,9 @@ assert.equal(d.groups[0].share, 100, '비중 분모는 그 소유주의 투자�
   vm.runInContext("_acctOwner='전체';_acctOpen=new Set();cbRenderAccounts();", ctx);
   let h = els['cb-acct2'].innerHTML;
   assert.match(h, /class="fin-tree is-acct"/, '리밸런싱과 같은 트리 부품(열 설정만 다르다)');
-  assert.equal((h.match(/fin-tree-row lv2/g) || []).length, 2, '계좌 줄 2개');
+  assert.equal((h.match(/ is-acc"/g) || []).length, 2, '계좌 줄 2개');
+  assert.equal((h.match(/fin-tree-row lv0 is-acc"/g) || []).length, 2, '소유주마다 증권사·계좌가 하나뿐이면 소유주 줄 하나로 합친다(사용자 결정 2026-12-12 — 같은 숫자 세 줄 반복)');
+  assert.match(h, /<b>본인<\/b><span class="fin-tree-sub">A증권<\/span><i class="fin-tree-kind isa"><\/i><b>ISA<\/b>/, '합친 줄 이름 = 소유주 · 증권사 ■ 계좌');
   assert.equal((h.match(/fin-tree-row lv3/g) || []).length, 0, '처음에는 종목 줄을 접어 둔다');
   assert.match(h, /<i class="fin-tree-kind isa"><\/i><b>ISA<\/b>/, '계좌 층 색은 세제 유형');
   assert.match(h, /role="button" tabindex="0" data-acct-idx="0" aria-expanded="false" onclick="acctToggle\(0\)"/, '계좌 줄은 키보드로도 누를 수 있다');
