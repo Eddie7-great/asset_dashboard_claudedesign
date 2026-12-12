@@ -575,19 +575,37 @@ function finTreeHtml(tree,total,cfg){
   const branch=last=>`<i class="fin-tree-br${last?' is-last':''}"></i>`;
   const pass=on=>`<i class="fin-tree-br is-pass${on?'':' is-none'}"></i>`;
   const cells=(node,level)=>cfg.cells(node,level).join('');
+  // 아래 줄이 하나뿐인 단계는 위 줄에 합친다 — 계좌가 하나뿐인 증권사, 증권사가 하나뿐인 소유주는
+  // 같은 평가액·비중·손익이 두세 줄 겹쳐 보였다(2026-12-12 점검). 합친 줄은 이름 칸에 '증권사 ■ 계좌'를 함께 쓰고
+  // 값은 그 계좌 줄 값 그대로다(합계 = 아래 줄 값, 새 계산 없음). 계좌 줄 순서(accIdx)는 합쳐도 같다.
+  const accName=(a,idx)=>`<i class="fin-tree-kind ${typeCls(a.type)}"></i>${cfg.accountName?cfg.accountName(a,idx):`<b>${cbEsc(a.acc)}</b>`}`;
+  const accRow=(a,idx,cls,lead)=>`<div class="fin-tree-row ${cls} is-acc"${cfg.accountAttrs?cfg.accountAttrs(a,idx):''}><span class="fin-tree-name">${lead}${accName(a,idx)}</span>${cells(a,'account')}</div>`;
+  const kidRows=(kids,lead)=>kids.map((h,hi)=>`<div class="fin-tree-row lv3"><span class="fin-tree-name">${lead}${branch(hi===kids.length-1)}${cfg.holdingName(h)}</span>${cells(h,'holding')}</div>`).join('');
   let rowsHtml='', accIdx=0;
   tree.forEach(o=>{
-    rowsHtml+=`<div class="fin-tree-row lv0"><span class="fin-tree-name"><i class="fin-tree-dot" style="background:${cbOwnerColor(o.owner)}"></i><b>${cbEsc(o.owner)}</b><small>계좌 ${o.count}개</small></span>${cells(o,'owner')}</div>`;
+    const ownerHead=`<i class="fin-tree-dot" style="background:${cbOwnerColor(o.owner)}"></i><b>${cbEsc(o.owner)}</b>`;
+    const oneBroker=o.brokers.length===1, onlyB=o.brokers[0];
+    if(oneBroker&&onlyB.accounts.length===1){
+      // 소유주 → 증권사 → 계좌가 한 줄씩뿐(예: 자녀1 · 미래에셋 · 증여) — 소유주 줄 하나로.
+      const a=onlyB.accounts[0], idx=accIdx++, kids=cfg.children?cfg.children(a,idx):[];
+      rowsHtml+=accRow(a,idx,'lv0',`${ownerHead}<span class="fin-tree-sub">${cbEsc(onlyB.broker)}</span>`)+kidRows(kids,'');
+      return;
+    }
+    rowsHtml+=`<div class="fin-tree-row lv0"><span class="fin-tree-name">${ownerHead}${oneBroker?`<span class="fin-tree-sub">${cbEsc(onlyB.broker)}</span>`:''}<small>계좌 ${o.count}개</small></span>${cells(o,'owner')}</div>`;
     o.brokers.forEach((b,bi)=>{
       const lastB=bi===o.brokers.length-1;
-      rowsHtml+=`<div class="fin-tree-row lv1"><span class="fin-tree-name">${branch(lastB)}<span>${cbEsc(b.broker)}</span></span>${cells(b,'broker')}</div>`;
+      // 증권사가 하나뿐이면 증권사 이름은 소유주 줄에 있고, 계좌가 소유주 바로 아래 가지로 온다.
+      const lead=oneBroker?'':pass(!lastB);
+      if(!oneBroker&&b.accounts.length===1){
+        const a=b.accounts[0], idx=accIdx++, kids=cfg.children?cfg.children(a,idx):[];
+        rowsHtml+=accRow(a,idx,'lv2 is-merged',`${branch(lastB&&!kids.length)}<span class="fin-tree-sub">${cbEsc(b.broker)}</span>`)+kidRows(kids,pass(!lastB));
+        return;
+      }
+      if(!oneBroker) rowsHtml+=`<div class="fin-tree-row lv1"><span class="fin-tree-name">${branch(lastB)}<span>${cbEsc(b.broker)}</span></span>${cells(b,'broker')}</div>`;
       b.accounts.forEach((a,ai)=>{
         const lastA=ai===b.accounts.length-1, idx=accIdx++;
         const kids=cfg.children?cfg.children(a,idx):[];
-        rowsHtml+=`<div class="fin-tree-row lv2"${cfg.accountAttrs?cfg.accountAttrs(a,idx):''}><span class="fin-tree-name">${pass(!lastB)}${branch(lastA&&!kids.length)}<i class="fin-tree-kind ${typeCls(a.type)}"></i>${cfg.accountName?cfg.accountName(a,idx):`<b>${cbEsc(a.acc)}</b>`}</span>${cells(a,'account')}</div>`;
-        kids.forEach((h,hi)=>{
-          rowsHtml+=`<div class="fin-tree-row lv3"><span class="fin-tree-name">${pass(!lastB)}${pass(!lastA)}${branch(hi===kids.length-1)}${cfg.holdingName(h)}</span>${cells(h,'holding')}</div>`;
-        });
+        rowsHtml+=accRow(a,idx,'lv2',`${lead}${branch(lastA&&!kids.length)}`)+kidRows(kids,`${lead}${pass(!lastA)}`);
       });
     });
   });
@@ -1131,6 +1149,8 @@ function cbRenderDataStatus(){
   const warn=rows.filter(x=>x.state==='warn').length;
   const pending=rows.filter(x=>x.state==='pending').length;
   const STATE={ok:{cls:'ok',label:'정상'},warn:{cls:'warn',label:'확인 필요'},pending:{cls:'pending',label:'확인 전'}};
+  // 시세 못 받은 종목 — 같은 안내 문장을 줄마다 되풀이하지 않고 목록 위에 한 번(2026-12-12)
+  const stale=(pfolioData||[]).filter(i=>i&&i._priceStale);
   cbSetHead('출처 · 최근 확인 시각 · 오류·지연');
   const heroNote=warn?`${warn}건은 확인이 필요합니다.`:(pending?`${pending}건은 아직 확인하지 않았습니다.`:'모든 데이터가 최근 요청에 성공했습니다.');
   el.innerHTML=`<div class="fin-data-hero cb-panel"><div><small>데이터 신뢰 점검</small><strong>${ok}/${rows.length} 정상</strong><span>${cbEsc(heroNote)} 값이 비어 있거나 오래된 경우 먼저 이 화면에서 상태를 확인하세요.</span></div><button onclick="manualRefresh('all')">전체 데이터 새로고침</button></div><div class="fin-data-grid">${rows.map(x=>{
@@ -1140,6 +1160,6 @@ function cbRenderDataStatus(){
       : `최근 확인 · ${finFreshAge(x.updatedAt)}${x.sameSession?'':' <span data-tip="다른 기기나 이전 접속에서 확인한 기록입니다. 지금 값이 최신인지 보장하지 않습니다.">· 다른 접속 기록</span>'}`;
     const metaTip=`출처 · ${x.source||'내부 데이터'} · ${x.state==='pending'?'이번 접속에서 아직 확인하지 않음':`최근 확인 · ${finFreshAge(x.updatedAt)}${x.sameSession?'':' · 다른 접속 기록'}`}`;
     return `<div class="cb-panel fin-data-card ${st.cls}"><div class="fin-data-card-main"><div class="fin-data-card-head"><span class="fin-status-dot"></span><b>${cbEsc(x.label)}</b><em>${st.label}</em></div><strong class="cb-tip-block" data-overflow-tip="${cbEsc(x.detail||'상태 정보 없음')}" data-overflow-watch>${cbEsc(x.detail||'상태 정보 없음')}</strong><small class="fin-data-card-meta cb-tip-block" data-overflow-tip="${cbEsc(metaTip)}"><span data-overflow-watch>출처 · ${cbEsc(x.source||'내부 데이터')}</span><i aria-hidden="true">·</i><span data-overflow-watch>${when}</span></small></div><button onclick="manualRefresh('${x.key}')">다시 확인</button></div>`;
-  }).join('')}</div><div class="fin-data-support-grid"><div class="cb-panel fin-section fin-price-help"><div class="fin-section-head"><span>시장 시세 확인 방법</span><div class="fin-price-actions"><button class="cb-btn" onclick="manualRefresh('prices')">시장 시세 재조회</button><button class="cb-btn" onclick="switchView('holdings')">보유 종목 확인</button></div></div><div class="fin-price-steps"><span><b>1. 재조회</b>미확인 종목이 사라지는지 확인</span><span><b>2. 종목 정보</b>티커·거래소·통화 대조</span><span><b>3. 증권사 비교</b>현재가 또는 전일 종가 확인</span></div><div class="fin-price-bottom"><div class="fin-price-issues">${(pfolioData||[]).filter(i=>i&&i._priceStale).map(i=>`<div><b>${cbEsc(i.name||i.tkr)}</b><span>${cbEsc(i.tkr)} · ${cbEsc(i.owner)} · ${cbEsc(i.cur||'통화 미확인')}</span><small>최신 조회 미확인 · 화면 가격은 이전 값일 수 있습니다.</small></div>`).join('')||'<p>현재 미확인 종목 없음 · 상태가 계속 ‘확인 필요’이면 재조회하세요.</p>'}</div><p class="fin-price-note">한국은 6자리 코드, 일본은 거래소 코드가 필요합니다. ‘정상’은 조회 성공이며 실시간 체결가를 보장하지 않습니다.</p></div></div><div class="cb-panel fin-section"><div class="fin-section-head"><span>상태 해석</span><small>투자 판단 전에 데이터 시점을 확인하세요.</small></div><div class="fin-guidance"><p><b>정상</b> · 마지막 요청이 성공했습니다.</p><p><b>확인 필요</b> · 요청이 실패했거나 시세가 빠진 자산이 있습니다.</p><p><b>확인 전</b> · 아직 조회하지 않았습니다(오류 아님).</p><p>확인 시각은 기기끼리 공유됩니다.<br><b>다른 접속 기록</b> 표시는 다시 확인하세요.</p><p>외부 시세는 늦을 수 있습니다.<br>주문 전 증권사 시세를 확인하세요.</p></div></div></div>${finExportPanelHtml()}`;
+  }).join('')}</div><div class="fin-data-support-grid"><div class="cb-panel fin-section fin-price-help"><div class="fin-section-head"><span>시장 시세 확인 방법</span><div class="fin-price-actions"><button class="cb-btn" onclick="manualRefresh('prices')">시장 시세 재조회</button><button class="cb-btn" onclick="switchView('holdings')">보유 종목 확인</button></div></div><div class="fin-price-steps"><span><b>1. 재조회</b>미확인 종목이 사라지는지 확인</span><span><b>2. 종목 정보</b>티커·거래소·통화 대조</span><span><b>3. 증권사 비교</b>현재가 또는 전일 종가 확인</span></div><div class="fin-price-bottom"><div class="fin-price-issues">${stale.length?`<p class="fin-price-issues-head">최신 가격을 못 받은 <b>${stale.length}종목</b> · 화면 가격은 이전 값일 수 있습니다.</p>`+stale.map(i=>`<div><b>${cbEsc(i.name||i.tkr)}</b><span>${cbEsc(i.tkr)} · ${cbEsc(i.owner)} · ${cbEsc(i.cur||'통화 미확인')}</span></div>`).join(''):'<p>현재 미확인 종목 없음 · 상태가 계속 ‘확인 필요’이면 재조회하세요.</p>'}</div><p class="fin-price-note">한국은 6자리 코드, 일본은 거래소 코드가 필요합니다. ‘정상’은 조회 성공이며 실시간 체결가를 보장하지 않습니다.</p></div></div><div class="cb-panel fin-section"><div class="fin-section-head"><span>상태 해석</span><small>투자 판단 전에 데이터 시점을 확인하세요.</small></div><div class="fin-guidance"><p><b>정상</b> · 마지막 요청이 성공했습니다.</p><p><b>확인 필요</b> · 요청이 실패했거나 시세가 빠진 자산이 있습니다.</p><p><b>확인 전</b> · 아직 조회하지 않았습니다(오류 아님).</p><p>확인 시각은 기기끼리 공유됩니다.<br><b>다른 접속 기록</b> 표시는 다시 확인하세요.</p><p>외부 시세는 늦을 수 있습니다.<br>주문 전 증권사 시세를 확인하세요.</p></div></div></div>${finExportPanelHtml()}`;
 }
 

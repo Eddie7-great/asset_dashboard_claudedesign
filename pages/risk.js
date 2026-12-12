@@ -142,7 +142,7 @@ function cbRiskRowHtml(entry){
       <span class="cb-risk-verdict is-${v.key}">${v.label}</span>
       <b class="cb-risk-row-val cb-num" style="color:${cbRiskValTone(v,tone)}">${cbEsc(value)}</b>
       <div class="cb-risk-row-meter">${meter}</div>
-      <div class="cb-risk-row-desc"><span>${cbEsc(desc)}</span></div>${subs}
+      <div class="cb-risk-row-desc"><span data-overflow-tip="${cbEsc(desc)}">${cbEsc(desc)}</span></div>${subs}
     </div>`;
 }
 // 양호 항목은 목록 아래 작은 칩 한 줄 — 이름·값만, 설명은 말풍선(사용자 결정 2026-11-24)

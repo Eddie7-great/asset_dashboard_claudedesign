@@ -142,7 +142,7 @@
 #cb-perf2 .cb-perf-detail-grid{flex:0 0 auto;align-items:start}
 #cb-perf2 .cb-perf-detail-row{flex:0 0 auto;padding:6px 7px;font-size:var(--fs-micro)}
 #cb-perf2 .cb-perf-detail-head{padding:6px 7px}.cb-perf-detail-note{margin-top:7px;font-size:var(--fs-micro);line-height:1.5}
-.fin-price-help p{font-size:var(--fs-micro);line-height:1.5;color:var(--mut)}.fin-price-issues>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:var(--fs-micro)}.fin-price-issues small{color:var(--lab)}
+.fin-price-help p{font-size:var(--fs-micro);line-height:1.5;color:var(--mut)}.fin-price-issues>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:var(--fs-micro)}.fin-price-issues>div>span{color:var(--lab)}.fin-price-issues>.fin-price-issues-head{padding-bottom:4px;color:var(--mut)}.fin-price-issues-head b{color:var(--tx)}
 @media(min-width:769px){#cf-monthly-section{grid-template-columns:minmax(0,1fr) minmax(390px,.65fr)}}
 @media(max-width:768px){.etf-inspection-row{grid-template-columns:1fr auto}.etf-inspection-row>span{grid-column:1/-1}}
 
@@ -354,7 +354,9 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
 .pro-hbar{position:relative;height:12px}
 .pro-hbar::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--bd2)}
 .pro-hbar>i{position:absolute;top:2px;bottom:2px;border-radius:var(--r-sm)}
-.pro-attr-sum{padding-top:8px;border-top:1px solid var(--bd2);font-weight:800}
+/* 합계 줄 윗선은 세 칸이 한 줄로 이어져야 한다 — 칸마다 높이가 달라 가운데 맞춤이면 선이 계단처럼 어긋나고 칸 사이 틈(12px)에서 끊겼다(2026-12-12) */
+.pro-attr-sum{align-self:stretch;padding-top:8px;border-top:1px solid var(--bd2);font-weight:800}
+.pro-attr-sum~.pro-attr-sum{margin-left:-12px;padding-left:12px}
 .pro-perf .cb-step-grid{grid-template-columns:1fr;gap:10px;margin-top:0}
 .pro-perf .cb-step-side{grid-template-columns:1fr 1fr;gap:4px 16px}
 .pro-perf .cb-step-side small{grid-column:1/-1;max-width:none}
@@ -667,7 +669,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .holdings-group .pt-table-wrap{padding:0 14px 14px}
 /* 시세 미조회 행 — 색만이 아니라 현재가 칸의 '미조회' 표식이 글자로도 알린다 */
 #view-holdings .pt-table tbody tr:has(.price-stale-tag){background:color-mix(in srgb,var(--warn) 9%,transparent)}
-.price-stale-tag{display:block;width:fit-content;margin:2px 0 0 auto;padding:0 4px;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:var(--r-sm);background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:700;line-height:1.5}
+.price-stale-tag{display:block;width:fit-content;margin:2px 0 0 auto;padding:0 4px;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:var(--r-sm);background:color-mix(in srgb,var(--warn) 7%,transparent);color:var(--warn-tx);font-size:var(--fs-cap);font-weight:700;line-height:1.5}
 @media(max-width:768px){.holdings-kpi b{font-size:var(--fs-title)}}
 /* 수정 창 — 넓은 화면에서는 가운데 팝업 대신 오른쪽 패널로 붙여 표를 보면서 고친다.
    같은 #add-modal DOM·같은 저장 함수를 쓰고 모양만 바꾼다. 좁은 화면은 기존 팝업 그대로다. */
@@ -1360,12 +1362,19 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-tip-fit{display:inline-block;min-width:220px;max-width:min(360px,calc(100vw - 40px))}
 .cb-tip-note{width:0;min-width:100%;margin-top:6px;padding-top:6px;border-top:1px solid var(--bd);font-size:var(--fs-cap);line-height:1.5;color:var(--dim);white-space:normal;word-break:keep-all}
 /* 가족 증여(2026-11-16 2차) — 결과가 위, 입력은 '계획 수정'으로 접는다. */
+/* 증여 그래프 — 그림은 칸 폭 그대로(cbGiftChartSize), 마우스 칸은 그림 위에 겹친 띠, 범례는 그래프 바로 아래 */
+.cb-gift-chart-col{min-width:0}
+.cb-gift-chart{position:relative}
+.cb-gift-chart-hit{position:absolute;top:0;bottom:24px;display:flex}
+.cb-gift-chart-hit>div{flex:1;cursor:crosshair}
+.cb-gift-legend{flex-wrap:wrap;gap:4px 14px;margin-top:6px}
 .cb-gift-edit{margin-top:14px;border:1px solid var(--bd);border-radius:var(--r-md);background:var(--inner)}
 .cb-gift-edit>summary{display:flex;align-items:center;gap:8px;min-height:var(--btn-h);padding:0 12px;cursor:pointer;font-size:var(--fs-body);font-weight:700;list-style:none}
 .cb-gift-edit>summary::-webkit-details-marker{display:none}
 .cb-gift-edit>summary::before{content:'▸';color:var(--dim);font-size:var(--fs-cap)}
 .cb-gift-edit[open]>summary::before{content:'▾'}
 .cb-gift-edit>summary>small{font-size:var(--fs-cap);font-weight:500;color:var(--dim)}
+.cb-gift-edit-t{flex:none;white-space:nowrap}
 .cb-gift-edit[open]{padding:0 12px 12px}
 .cb-gift-edit[open]>summary{padding:0}
 /* 계획 수정 입력칸 한 줄(2026-12-08 소연 '입력칸이 두 줄이라 보기 싫다') — 날짜·짧은 숫자 칸은 내용 폭으로 고정, 금액 칸이 남은 폭을 나눈다.
@@ -1426,6 +1435,13 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .fin-tree-share>.cb-num,.fin-tree-share>b{width:46px;text-align:right;flex:none}
 .fin-tree-diag{display:flex;align-items:center;gap:9px;min-width:0;padding:6px 0}
 .fin-tree-diag>span{font-size:var(--fs-cap);line-height:1.45;color:var(--mut);word-break:keep-all}
+/* 아래 줄이 하나뿐이라 위 줄에 합친 줄(finTreeHtml) — 이름 칸에 증권사(흐린 글자) ■ 계좌를 함께 쓴다 */
+.fin-tree-sub{font-weight:500;color:var(--mut);margin-right:8px}
+.fin-tree-row.lv0>.fin-tree-name>.fin-tree-sub{margin:0 1px 0 3px}
+.fin-tree-row.lv0.is-acc>.fin-tree-name>.fin-tree-kind{margin-right:0}
+.fin-tree-row.lv0.is-acc>.fin-tree-name>.acct-kind-chip,.fin-tree-row.lv0.is-acc>.fin-tree-name>.acct-stale-chip,.fin-tree-row.lv0.is-acc>.fin-tree-name>.fin-tree-caret{margin-left:1px}
+.fin-tree-row.lv0 .fin-tree-bar>i{background:var(--tx)}
+.fin-tree-row.lv0 .fin-tree-diag>span,.fin-tree-row.lv0 .acct-kind-chip,.fin-tree-row.lv0 .acct-stale-chip{font-weight:400}
 @media(max-width:768px){
   .fin-tree{min-width:0;display:block}
   .fin-tree-row{grid-template-columns:minmax(0,1fr) auto;row-gap:2px;padding:7px 0}
@@ -1863,9 +1879,9 @@ button,input,select,textarea{font-family:var(--font-ui)}
    이름 · 평가액 · 비중 · 평가손익 · 연 배당 · 종목 수. 계좌 줄을 누르면 종목 줄(lv3)이 펼쳐진다. */
 .fin-tree.is-acct{grid-template-columns:minmax(240px,max-content) minmax(116px,1fr) minmax(130px,1fr) minmax(172px,1.2fr) minmax(116px,1fr) minmax(44px,.4fr)}
 .fin-tree.is-acct .fin-tree-row>span:nth-child(5),.fin-tree.is-acct .fin-tree-row>span:nth-child(6){text-align:right}
-.fin-tree.is-acct .fin-tree-row.lv2{cursor:pointer}
-.fin-tree.is-acct .fin-tree-row.lv2:hover{background:var(--hover)}
-.fin-tree.is-acct .fin-tree-row.lv2[aria-expanded="true"]{background:var(--accSoft)}
+.fin-tree.is-acct .fin-tree-row.is-acc{cursor:pointer}
+.fin-tree.is-acct .fin-tree-row.is-acc:hover{background:var(--hover)}
+.fin-tree.is-acct .fin-tree-row.is-acc[aria-expanded="true"]{background:var(--accSoft)}
 .fin-tree-row.lv3{min-height:34px;font-size:var(--fs-cap);color:var(--mut)}
 .fin-tree-row.lv3 .acct-asset b{font-weight:600;color:var(--tx)}
 .fin-tree-row.lv3 .acct-asset small{color:var(--lab)}
@@ -2399,14 +2415,7 @@ body{font-variant-numeric:tabular-nums}
 .chs-cmp{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:var(--fs-body);color:var(--tx);cursor:pointer;white-space:nowrap}
 .chs-search .trd-chip{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chs-form input{flex:1;min-width:0;height:var(--btn-h)}
-/* 최근 조회는 검색·비교와 같은 줄, 오른쪽 끝에 붙여 비교 체크와 띄운다(2026-11-26 사용자 요청) — 남는 폭만 쓰고, 모자라면 칩이 줄어들며 이름 끝을 줄인다 */
-.chs-recent{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 0;min-width:0;margin-left:24px;flex-wrap:nowrap;overflow:hidden;font-size:var(--fs-cap);color:var(--lab)}
-.chs-recent>.trd-chip{flex:0 1 auto;min-width:56px}
-.chs-recent>span{margin-right:2px;flex:none}
-/* 좁은 폭(휴대폰·좁은 창)은 '최근'을 연습 줄 아래 제 줄로 — 한 줄에 끼우면 '최근' 글자와 종목 이름이 잘렸다(2026-12-10) */
-@media(max-width:768px){.chs-recent{flex:1 1 100%;margin-left:0;justify-content:flex-start;flex-wrap:wrap;overflow:visible}.chs-recent>.trd-chip{min-width:0}}
 .chs-search .trd-chip{height:var(--btn-h)}
-.chs-search .trd-chip.is-on{border-color:var(--acc);color:var(--acc-tx)}
 .chs-search .chs-err{flex-basis:100%;margin:0}
 .chs-mine{margin-left:8px;padding:1px 7px;border-radius:20px;border:1px solid var(--bd2);font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
 /* 차트 공부 — 지켜보는 종목(관심 종목·내 보유 점검표, 2026-12-05 사용자 결정) */
@@ -2884,6 +2893,8 @@ i.real{background:var(--acc)}
 .holdings-kpi>span,.cal-sum-card>.cal-kind,.cf-fixed-summary-label,.cb-tax-card-title{font-size:var(--fs-body);font-weight:500;color:var(--mut);letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .holdings-kpi>b,.cal-sum-card>b,.cf-fixed-summary-value,.cb-tax-card-hero-line>b{flex:none;display:block;margin:0;font:800 var(--fs-title)/1.15 var(--font-num);letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .holdings-kpi>small,.cal-sum-card>small,.cf-fixed-summary-notes,.cf-fixed-summary-card>.cf-fixed-summary-note{margin-top:auto;font-size:var(--fs-cap);font-weight:400;line-height:1.35;color:var(--lab);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 일정 요약 카드·ETF 지표 카드 아랫줄은 금액·식이 들어 있어 말줄임 대신 줄을 바꾼다(2026-12-12 — 1180px 일정 '세전 추정 · 확정 지급액 아…', 휴대폰 ETF '매입금액 ₩4,740,…') */
+.cal-sum-card>small,.etf-kpi>small{white-space:normal;text-overflow:clip;word-break:keep-all}
 .cf-fixed-summary-notes>.cf-fixed-summary-note{margin-top:0}
 @media(min-width:1700px){.holdings-kpi>b,.cal-sum-card>b,.cf-fixed-summary-value{font-size:var(--fs-kpi)}}
 @media(max-width:768px){.holdings-kpi,.cal-sum-card,.cf-fixed-summary-card{padding:12px}}
@@ -2991,6 +3002,8 @@ details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
   .mtl-tr>.mtl-why{grid-column:1/-1;padding-left:16px}
   .mtl-th>span:last-child{display:none}
 }
+/* 769~900px — 위 최소 폭 합(596px)이 표 폭(약 514px)보다 커 '넣을 돈' 칸이 패널 밖으로 잘렸다(2026-12-12). 칸·틈을 줄여 한 줄에 넣는다 */
+@media(min-width:769px) and (max-width:900px){.mtl-tr{grid-template-columns:minmax(80px,1.2fr) 50px 50px 52px 58px minmax(92px,1fr) 80px;gap:6px}}
 @media(max-width:900px){.mtl-cls-head{display:none}.mtl-cls-row{grid-template-columns:minmax(0,1fr) auto}.mtl-cls-row>span:nth-child(3){grid-column:1/-1}.mtl-cls-row>span:nth-child(4):empty{display:none}}
 @media(max-width:768px){
   .mtl-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
