@@ -1,5 +1,6 @@
 # 건드리면 안 되는 것
 
+- 2026-12-12 빈 데이터: 보유가 없을 때 리스크 점수·등급을 지어내지 않는다(`cbRisk` 의 `empty` — 기본 100점에서 감점만 빠진 60점이 떴다). 비율의 분모를 `||1` 로 막지 않는다(분모 0 이면 '—' — '매입 ₩1'·'0.00%'·'0.0%' 가 떴다). 홈 경고·주의 수를 규칙 카드에서 따로 세지 않는다(`cbRiskTally` — 리스크 화면과 같은 합친 항목). 보유 표 숫자 칸 px(수량 56·단가 80·손익 100)를 줄이면 '1,200 주'·'₩1,120,000'·1억 넘는 손익이 다시 말줄임된다. `test_risk_page.mjs`·`test_narrow_pc.mjs`.
 - 2026-12-12 숫자 칸 쉼표: 수정 창·표 칸에 미리 채운 금액·수량도 쉼표가 붙어야 한다(`initGlobalCommaInputs` 가 칸마다 붙이는 `value` 설정자 + 처음 값 고치기 — 지우면 '1회 매수금액 300000'·'잔액 8000000' 이 다시 쉼표 없이 뜬다). 수정 창 수량을 `toLocaleString()` 으로 채우지 않는다(코인 0.01234567개가 0.012개로 잘려 저장됐다).
 - 2026-12-12 국내 공식 종가: 네이버 일별 줄의 `closePrice` 를 그대로 종가·전일 종가로 쓰지 않는다 — 넥스트레이드 시간외(저녁 8시까지)가 섞여 개별 종목은 KRX 종가와 2~3% 다를 수 있다(12-11 SK하이닉스 1,194,000 vs 1,165,000). 전 거래일 = '줄 가격 − 전일비', 마지막 거래일 = 15:30 분봉. 앱(`pickLastClose`)과 배치(`pick_last_close`)가 같은 결과여야 한다(`test_price_fallbacks.mjs`·`test_market_sources.py` 같은 표).
 - 2026-12-11 국내 시세: 장중 지금 가격(`pickLivePrice`, `live:true`)을 매일 기록·배치 규칙(`pickLastClose` ↔ `naver_last_close`)에 섞지 않는다. 장중 판정은 평일 09:00~15:40 KST(`marketOpenNow`) — 09:00 전 오늘 줄은 쓰지 않는다. 사용자 결정이라 '직전 종가'로 되돌리기 전에 묻는다.
@@ -473,6 +474,9 @@ GitHub 의 예약 실행(`schedule`)은 공용 스케줄러라 **몇 시간씩 �
 | 배당 기록 삭제는 확실한 근거만 | 네트워크 한 번 끊기면 기록 소실 | `test_dividend_tax.mjs` |
 | 소유주 필터 전면 적용 | 남의 자산이 내 것으로 표시됨 | `test_risk_page.mjs`, `test_lookthrough_owner_scope.mjs` |
 | 신선도는 기록으로만 판정 | 영구 가짜 초록불 | `test_data_loading_state.mjs` |
+| SVG 글자는 그려진 크기로 12px 이상(칸 폭으로 다시 그리기) | 1280px 창·휴대폰에서 그래프 눈금이 7~9px | `test_ui_followups.mjs`(코드 모양만) — 새 그래프는 화면마다 `글자 × 그려진 폭 ÷ viewBox 폭` 을 재 볼 것 |
+| 계좌 트리는 아래 줄이 하나뿐인 단계를 위 줄에 합친다(사용자 결정 2026-12-12) | 소유주·증권사·계좌 줄에 같은 평가액이 두세 번 | `test_ui_followups.mjs`, `test_workspace_pages.mjs`, `test_finance_features.mjs` |
+| 좁은 PC 창(769~1366px)에서 금액·짧은 라벨 말줄임·패널 밖 잘림 금지 | '넣을 돈' 칸 사라짐·'매입금액 ₩4,740,…' | `test_narrow_pc.mjs`(일부 화면), 그 밖은 없음 — 화면을 바꾸면 10가지 폭에서 잰다 |
 | 워크플로 `run:` 값에 `": "` 금지 | CI 가 통째로 멈춤 | `test_workflow_yaml.mjs` |
 | 터치 툴팁 유예 창 유지 | 폰에서 설명이 안 보임 | `test_accessibility_static.mjs` |
 | 반응형 폭은 인라인이 아니라 CSS 클래스로 | 모바일에서 금액이 잘려 **틀린 숫자로 읽힘** | `test_layout_guards.mjs`, `test_ui_followups.mjs` |

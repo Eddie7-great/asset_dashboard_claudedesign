@@ -879,9 +879,13 @@ function cbRisk(ownerFilter){
   cards[cards.length-1].tip = '레버리지·인버스 ETF의 현재 평가액 합계를 선택한 소유주의 투자자산으로 나눈 비중입니다. 5% 초과는 주의, 10% 초과는 경고로 표시합니다.';
   const company=cards.find(c=>c.title.includes('단일 종목'));
   if(provisional&&company){company.msg='일부 ETF 구성비가 미확인·지연 상태입니다. 확인된 직접·간접 노출만 반영한 잠정 수치입니다.';if(company.lvl===0)company.status='확인 필요';}
+  // 보유 자산이 없으면 점수를 내지 않는다 — 예전엔 현금 0%·자산군 0개가 경고 둘(−40)이 되어 '60점'을 지어냈다(2026-12-12 점검).
+  // 항목은 모두 판정 보류(lvl 0 + '확인 필요' → cbRiskVerdict 가 보류), 게이지 없음.
+  const empty = !rows.some(r=>r.val>0);
+  if(empty) cards.forEach(c=>{ c.lvl=0; c.status='확인 필요'; c.color='var(--lab)'; c.valFmt='—'; c.fill=0; c.meter=null; c.fxMix=null; c.msg='보유 자산이 없어 판정하지 않았습니다.'; });
   const score = Math.max(0, Math.min(100, 100 - cards.reduce((s,c)=>s+c.lvl*10,0)));
-  return { score, provisional, grade: provisional?'자료 확인 필요':score>=75?'안정적':score>=50?'주의 필요':'고위험',
-    color: score>=75?upC:score>=50?wnC:dnC,
+  return { score: empty?null:score, empty, provisional: empty?false:provisional, grade: empty?'자료 없음':provisional?'자료 확인 필요':score>=75?'안정적':score>=50?'주의 필요':'고위험',
+    color: empty?'var(--lab)':score>=75?upC:score>=50?wnC:dnC,
     warns: cards.filter(c=>c.lvl>0).length,
     vol, cryptoPct, fxPct, cashPct, leveragedInversePct,
     leveragedInverseCount: leveragedInverse.length,
@@ -1220,12 +1224,16 @@ function cbHomeSoon(rows, asOf, days=14){
 }
 // 앞으로 2주 날짜 띠 — 칸 = 하루(14칸 격자), 위 점 = 들어올 배당(--div-bar), 아래 점 = 적립 매수(회색), 점 넓이 = 금액(두 줄 같은 눈금).
 // 날짜 글자는 오늘·달 첫날만 '월/일', 나머지는 일만. 숫자는 아래 목록에 있으므로 띠는 aria-hidden.
+// '월/일'은 칸(1280px 창 21px)보다 넓어 바로 옆 날짜와 붙어 '12/2 3'이 '12/23'으로 읽혔다(2026-12-12) — 그 양옆 날짜 글자는 비운다.
 function cbHomeSoonStripHtml(soon){
   const inA=soon.dayIn||[], outA=soon.dayOut||[], n=inA.length;
   const mx=Math.max(0,...inA,...outA); if(!n||!(mx>0)) return '';
   const D=v=>v>0?Math.round(Math.max(7,20*Math.sqrt(v/mx))):0;
-  const cols=inA.map((v,k)=>{ const dt=new Date(soon.start.getFullYear(),soon.start.getMonth(),soon.start.getDate()+k), o=outA[k];
-    return `<span class="${k===0?'is-now':''}">${v>0?`<i class="is-in" style="--d:${D(v)}px"></i>`:''}${o>0?`<i class="is-out" style="--d:${D(o)}px"></i>`:''}<b>${k===0||dt.getDate()===1?`${dt.getMonth()+1}/${dt.getDate()}`:dt.getDate()}</b></span>`; }).join('');
+  const dts=inA.map((_,k)=>new Date(soon.start.getFullYear(),soon.start.getMonth(),soon.start.getDate()+k));
+  const wide=dts.map((dt,k)=>k===0||dt.getDate()===1);
+  const lab=k=>wide[k]?`${dts[k].getMonth()+1}/${dts[k].getDate()}`:(wide[k-1]||wide[k+1])?'':String(dts[k].getDate());
+  const cols=inA.map((v,k)=>{ const o=outA[k], t=lab(k);
+    return `<span class="${k===0?'is-now':''}">${v>0?`<i class="is-in" style="--d:${D(v)}px"></i>`:''}${o>0?`<i class="is-out" style="--d:${D(o)}px"></i>`:''}${t?`<b>${t}</b>`:''}</span>`; }).join('');
   return `<div class="cb-home-soon-strip" style="--n:${n}" aria-hidden="true">${cols}</div>`
     +`<div class="cb-home-soon-key" aria-hidden="true">${inA.some(v=>v>0)?'<span><i class="is-in"></i>배당 들어옴</span>':''}${outA.some(v=>v>0)?'<span><i class="is-out"></i>적립 매수</span>':''}<span>점 넓이 = 금액</span></div>`;
 }
@@ -1486,10 +1494,13 @@ function cbHomeYtd(ownerF, todayKey){
     line:[0,...ok.map(x=>x.cum)], spLine:any?[0,...spCum]:null};
 }
 // 투자자산 추이 그래프 — 매일 기록(cbInvestTrend)을 면 그래프로. 들어갈 때 선이 왼쪽부터 그려지고, 마우스를 올리면 십자선.
-function cbDashTrendSvg(pts){
+function cbDashTrendSvg(pts, fitW){
   // 휴대폰(≤768px)은 그림 폭을 화면 폭에 맞춰 그린다 — 820 폭 그림을 340px 남짓으로 줄이면 눈금 글자가 5px 쯤으로 작아졌다(2026-12-10).
+  // PC 도 칸이 820 보다 좁으면(1280px 창 634px) 눈금 글자가 9px 로 줄었다(2026-12-12) — cbTrendFit 이 잰 실제 폭(fitW)으로 다시 그린다.
+  // 높이는 예전 비율(236/820)을 지켜 카드 높이가 그대로다.
   const narrow=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width:768px)').matches;
-  const W=narrow?Math.max(300,Math.min(728,(Number(window.innerWidth)||390)-40)):820, H=narrow?200:236, pt=12, pb=26, pr=14;
+  const W=fitW>0?Math.round(fitW):narrow?Math.max(300,Math.min(728,(Number(window.innerWidth)||390)-40)):820;
+  const H=narrow?200:Math.round(236*W/820), pt=12, pb=26, pr=14;
   const vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs);
   const span=(mx-mn)||Math.max(Math.abs(mx)*0.02,10000);
   const step=cbNiceStep(span*1.25/4);
@@ -1499,7 +1510,7 @@ function cbDashTrendSvg(pts){
   const line=pts.map((p,k)=>(k?'L':'M')+X(k).toFixed(1)+','+Y(p.v).toFixed(1)).join('');
   const xt=cbPerfTickIdx(pts.length,narrow?4:6).map(k=>`<text x="${X(k).toFixed(1)}" y="${H-6}" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}" class="pro-ax">${cbProMd(pts[k].date)}</text>`).join('');
   const last=pts[pts.length-1], first=pts[0];
-  window._cbProCharts.home={W,H,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
+  window._cbProCharts.home={W,H,src:pts,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
     pts:pts.map((p,k)=>({x:X(k),y:Y(p.v)})),
     tip:k=>{ const p=pts[k], prev=k?pts[k-1]:null;
       return `<em>${cbProWhen(p.date)}</em><b class="cb-num">${cbDisp(p.v)}</b>`
@@ -1574,7 +1585,9 @@ function cbRenderDash(){
   const hist=window._netWorthHistory;
   const t30=cbInvestTrend(hist, ownerF, new Date(), 30);
   const ytd=cbHomeYtd(ownerF, todayKey);
-  const warnN=(risk.cards||[]).filter(c=>c.lvl===2).length, cautN=(risk.cards||[]).filter(c=>c.lvl===1).length;
+  // 경고·주의 수는 리스크 화면 '확인할 것'과 같은 셈(합친 항목·참고 진단 포함, cbRiskTally) — 예전엔 규칙 카드만 세어 두 화면 숫자가 달랐다(2026-12-12).
+  const riskTally=typeof cbRiskTally==='function'?cbRiskTally(ownerF,risk):null;
+  const warnN=riskTally?riskTally.bad:(risk.cards||[]).filter(c=>c.lvl===2).length, cautN=riskTally?riskTally.warn:(risk.cards||[]).filter(c=>c.lvl===1).length;
   const kpis=cbProKpis([
     // 칸마다 숫자 아래 작은 그림(2026-12-09 사용자 결정 '시각화 극한까지'): 30일 추이 · 종목별 오늘 등락 · 산 돈 | 번 돈 ·
     // 나 vs S&P 500(1월부터) · 달마다 받을 배당(이번 달 진하게) · 점수 눈금(50·75 = 주의·안정 경계). 자료 없는 칸은 그림 없음.
@@ -1585,7 +1598,8 @@ function cbRenderDash(){
       left:dayBase>0?`<b class="cb-num" style="${cbGainStyle(dayAbs,false)}">${cbPct(dayAbs/dayBase)}</b>`:'시세 연동 종목 없음',right:dayN?`오른 ${dayUp} · 내린 ${dayDn}`:''},
     {key:'gain',label:'평가손익',tip:'현재 평가액 − 매입금액. 현금과 취득가 미상 자산은 빼고 계산합니다(보유 목록과 같은 기준). 막대 = 산 돈(회색) | 번 돈.',value:cbSignDisp(gainAbs),tone:cbGainStyle(gainAbs,false),countUp:true,
       viz:costReal>0?cbVizSeg(gainAbs>=0?[{v:costReal,c:'var(--t3)',op:.32},{v:gainAbs,c:'var(--up)'}]:[{v:costReal+gainAbs,c:'var(--t3)',op:.32},{v:-gainAbs,c:'var(--dn)'}]):'',
-      left:`<b class="cb-num" style="${cbGainStyle(gainAbs,false)}">${cbPct(gainAbs/costTot)}</b>`,right:`매입 ${shortWon(costTot)}`},
+      // 산 돈이 0 이면 비율·'매입 ₩1'(분모 대신 쓰던 1)을 보이지 않는다(2026-12-12 빈 데이터 점검)
+      left:costReal>0?`<b class="cb-num" style="${cbGainStyle(gainAbs,false)}">${cbPct(gainAbs/costTot)}</b>`:'산 돈 없음',right:costReal>0?`매입 ${shortWon(costReal)}`:''},
     {key:'ytd',label:'올해 수익률',tip:"넣은 돈을 뺀 시간가중 수익률입니다(성과 화면과 같은 계산). 달마다 '값 변동 ÷ (월초 + 넣은 돈의 절반)'을 이어 곱했고, 월말 기록이 있는 달만 셉니다.",
       value:ytd?cbPct(ytd.cum):'—',tone:ytd?cbGainStyle(ytd.cum,false):'color:var(--lab)',countUp:!!ytd,go:"switchView('perf2')",
       viz:ytd?cbVizLine(ytd.line,{ref:ytd.spLine,zero:true,area:false}):'',
@@ -1594,10 +1608,10 @@ function cbRenderDash(){
     {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값). 수익률 = 배당 ÷ 현금 뺀 투자자산(배당 화면 \'지금 가격 대비\'). 막대 = 달마다 받을 배당.',value:divPending?'확인 중…':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
       viz:divCal?cbVizCols(divCal.monthAmt,{color:'var(--div-bar)',hi:[new Date().getMonth()]}):'',
       left:divPending?'':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&divBase>0?`수익률 ${(divAnnual/divBase*100).toFixed(2)}%`:''},
-    {key:'risk',label:'리스크 점수',tip:'기본 100점에서 경고 −20 · 주의 −10을 뺀 점수입니다(리스크 화면과 같은 값). 눈금은 50·75점(주의·안정 경계).',value:String(risk.score),unit:'/ 100',countUp:true,from:100,go:"switchView('risk2')",
-      tone:risk.provisional?'color:var(--lab)':`color:${risk.color||'var(--tx)'}`,
-      viz:cbVizMeter(risk.score,100,{color:risk.provisional?'var(--t3)':(risk.color||'var(--acc)'),marks:[50,75]}),
-      left:risk.provisional?'잠정 점수':`경고 ${warnN} · 주의 ${cautN}`,right:'보기 ›'},
+    {key:'risk',label:'리스크 점수',tip:'기본 100점에서 경고 −20 · 주의 −10을 뺀 점수입니다(리스크 화면과 같은 값). 눈금은 50·75점(주의·안정 경계).',value:String(risk.empty?'—':risk.score),unit:risk.empty?'':'/ 100',countUp:!risk.empty,from:100,go:"switchView('risk2')",
+      tone:risk.empty||risk.provisional?'color:var(--lab)':`color:${risk.color||'var(--tx)'}`,
+      viz:risk.empty?'':cbVizMeter(risk.score,100,{color:risk.provisional?'var(--t3)':(risk.color||'var(--acc)'),marks:[50,75]}),
+      left:risk.empty?'보유 자산 없음':risk.provisional?'잠정 점수':`경고 ${warnN} · 주의 ${cautN}`,right:'보기 ›'},
   ],'is-home');
   // 투자자산 추이 — 기간 버튼은 이 칸만 바꾼다(머리줄에 두지 않는다)
   const days=(CB_DASH_TF.find(x=>x[0]===_cdashTf)||[0,366])[1];
@@ -1616,7 +1630,17 @@ function cbRenderDash(){
     +cbHomeSoonHtml(cbHomeSoon(rows,new Date(),14),ownerF)+`</div>`;
   el.classList.remove('cb-home'); el.classList.add('pro','pro-home');
   el.innerHTML = kpis+chart+alloc+top+side;
+  cbTrendFit();
   cbTopFit();
+}
+// 투자자산 추이 그림을 칸의 실제 폭으로 다시 그린다 — viewBox 를 칸보다 넓게 잡으면 CSS 가 줄이면서 눈금 글자도 12px 아래로 작아진다.
+// 칸 폭은 창 폭·사이드바 접힘에 따라 달라 그리기 전에 알 수 없어, 넣은 뒤 재고 다르면 그 그림만 바꾼다(창 크기가 바뀌면 cbTopFit 이 다시 부른다).
+function cbTrendFit(){
+  if(typeof document==='undefined'||typeof document.querySelector!=='function') return;
+  const box=document.querySelector('#cb-cdash .pro-chart[data-chart="home"]'), c=window._cbProCharts&&window._cbProCharts.home;
+  if(!box||!c||!Array.isArray(c.src)) return;
+  const w=box.clientWidth;
+  if(w>0&&Math.abs(w-c.W)>=2) box.outerHTML=cbDashTrendSvg(c.src,w);
 }
 // 보유 상위 표 칸 막대(비중·수익률) — 표가 카드보다 넓어지면 막대만 접고 숫자는 그대로 둔다.
 // 표 폭은 종목 이름 길이·소유주 칸·'오늘' 값에 따라 달라 창 폭 하나로 정할 수 없다
@@ -1631,7 +1655,7 @@ function cbTopFit(){
   }
   if(!cbTopFit._on&&typeof window!=='undefined'&&typeof window.addEventListener==='function'){
     cbTopFit._on=true; let q=0;
-    window.addEventListener('resize',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; cbTopFit(); }); });
+    window.addEventListener('resize',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; cbTrendFit(); cbTopFit(); }); });
     document.fonts?.ready?.then(()=>cbTopFit());
   }
 }

@@ -142,7 +142,7 @@ function cbRiskRowHtml(entry){
       <span class="cb-risk-verdict is-${v.key}">${v.label}</span>
       <b class="cb-risk-row-val cb-num" style="color:${cbRiskValTone(v,tone)}">${cbEsc(value)}</b>
       <div class="cb-risk-row-meter">${meter}</div>
-      <div class="cb-risk-row-desc"><span>${cbEsc(desc)}</span></div>${subs}
+      <div class="cb-risk-row-desc"><span data-overflow-tip="${cbEsc(desc)}">${cbEsc(desc)}</span></div>${subs}
     </div>`;
 }
 // 양호 항목은 목록 아래 작은 칩 한 줄 — 이름·값만, 설명은 말풍선(사용자 결정 2026-11-24)
@@ -195,12 +195,8 @@ function cbRiskFocusHtml(top){
     ${top.length?top.map(item).join(''):'<p class="cb-risk-note">경고·주의로 나온 항목이 없습니다. 아래 점검 항목과 참고 진단만 가끔 살펴보세요.</p>'}
   </section>`;
 }
-function cbRenderRisk(){
-  const el = document.getElementById('cb-risk2'); if(!el) return;
-  cbEnsureEtfHoldings();
-  // 소유주 필터 — cbRisk/cbLookThrough 가 이미 ownerFilter 를 받으므로 점수·카드·룩스루가 함께 갱신된다
-  const ownerF = (_cbRiskOwner && _cbRiskOwner!=='전체') ? _cbRiskOwner : null;
-  const r = cbRisk(ownerF);
+// 점검 항목(규칙 카드 + 참고 진단)에 판정을 붙이고 겹치는 쌍을 합친 목록 — 리스크 화면과 홈 '리스크 점수' 칸이 같은 셈을 쓴다.
+function cbRiskEntries(ownerF, r){
   const insights = cbRiskInsights(ownerF,r);
   // 행 수를 고정하면(예전 4행) 카드를 하나 추가했을 때 화면에서 조용히 사라진다.
   const gridRows=Math.max(Math.ceil(r.cards.length/2),Math.ceil(insights.length/2));
@@ -211,13 +207,35 @@ function cbRenderRisk(){
     // 확인할 것이 먼저 — 경고 → 주의 → 양호 → 보류 순. 같은 단계 안에서는 기존 교차 순서를 유지한다.
     .map((entry,idx)=>({...entry,idx,verdict:cbRiskVerdict(entry)}));
   // 겹치는 세 쌍을 합친 뒤(16→13장) 확인할 것 → 양호 순. 양호 카드는 아래 접힘 묶음으로 보낸다.
-  const mergedCards=cbRiskMergeEntries(riskGridCards)
+  return cbRiskMergeEntries(riskGridCards)
     .sort((a,b)=>a.verdict.rank-b.verdict.rank||a.idx-b.idx);
+}
+// 판정별 개수(경고·주의·보류·양호) — 홈 지표 칸의 '경고 N · 주의 M' 이 리스크 화면 '확인할 것'과 같은 숫자가 되게(2026-12-12).
+function cbRiskTally(ownerF, r){
+  const out={bad:0,warn:0,hold:0,ok:0};
+  if(!r||r.empty) return out;
+  cbRiskEntries(ownerF,r).forEach(e=>{ out[e.verdict.key]=(out[e.verdict.key]||0)+1; });
+  return out;
+}
+function cbRenderRisk(){
+  const el = document.getElementById('cb-risk2'); if(!el) return;
+  cbEnsureEtfHoldings();
+  // 소유주 필터 — cbRisk/cbLookThrough 가 이미 ownerFilter 를 받으므로 점수·카드·룩스루가 함께 갱신된다
+  const ownerF = (_cbRiskOwner && _cbRiskOwner!=='전체') ? _cbRiskOwner : null;
+  const r = cbRisk(ownerF);
+  cbSetHead('지금 보유 기준 · 전일 종가', cbOwnerBtns(_cbRiskOwner,'cbRiskOwner'));
+  // 보유 자산이 없으면 점수·점검 항목을 늘어놓지 않고 빈 화면 한 벌(2026-12-12 — 예전엔 '60점'과 경고 둘을 지어냈다).
+  if(r.empty){
+    el.classList.remove('pro','pro-risk');
+    el.innerHTML=`<div class="cb-panel">${cbEmptyHtml(`${ownerF?cbEsc(ownerF)+' 소유의 ':''}보유 자산이 없습니다`,'종목을 등록하면 한 종목·한 섹터에 쏠렸는지, 현금 여유가 있는지 규칙으로 점검합니다.',
+      ownerF?[{label:'가족 전체 보기',onclick:"cbRiskOwner('전체')"}]:[CB_EMPTY_ADD])}</div>`;
+    return;
+  }
+  const mergedCards=cbRiskEntries(ownerF, r);
   const okCards=mergedCards.filter(e=>e.verdict.key==='ok'), mainCards=mergedCards.filter(e=>e.verdict.key!=='ok');
   // 경고·주의 중 앞의 셋(이미 경고 → 주의 순)을 '먼저 손볼 곳'으로, 나머지(경고·주의·보류)는 목록에
   const topCards=mainCards.filter(e=>e.verdict.key==='bad'||e.verdict.key==='warn').slice(0,CB_RISK_FOCUS_MAX);
   const restCards=mainCards.filter(e=>!topCards.includes(e));
-  cbSetHead('지금 보유 기준 · 전일 종가', cbOwnerBtns(_cbRiskOwner,'cbRiskOwner'));
   const counts=['bad','warn','hold','ok'].map(k=>{
     const n=[...restCards,...okCards].filter(e=>e.verdict.key===k).length, lab={bad:'경고',warn:'주의',hold:'보류',ok:'양호'}[k];
     return n?`<span class="is-${k}">${lab} ${n}</span>`:'';

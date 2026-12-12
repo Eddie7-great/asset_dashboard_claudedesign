@@ -11,8 +11,6 @@ const _chsCache = {}, _chsErr = {};
 let _chsLoading = null, _chsView = null;
 // 검색한 종목 — {tkr, name, cur}. 검색어·오류·최근 검색은 메모리에만.
 let _chsPickInfo = null, _chsQuery = '', _chsSearchErr = null, _chsSearchBusy = false;
-const _chsRecent = [];
-const CHS_RECENT_MAX = 3; // 최근 조회 3개 — 새로 보면 맨 앞, 가장 오래된 것이 빠진다(2026-11-26 사용자 요청)
 // 겹쳐 그릴 지표(켜고 끄기) — 화면을 옮겨도 유지(메모리)
 const _chsShow = {ma:true, gc:true, bb:false, div:true, sr:true, sig:true, vp:true, ev:true, my:true};
 // 가격 눈금 — 기본 선형, '로그' 버튼으로 바꾼다(2026-11-26 사용자 결정 — 봉 단위와 상관없이 기본 선형). 지표 계산은 그대로, 눈금만 바뀐다.
@@ -469,7 +467,9 @@ async function chsFetchBars(tkr, frame='D'){
   const F = CHS_FRAMES[frame] || CHS_FRAMES.D;
   const r = await authFetch(`/api/price?type=ohlcv&tkr=${encodeURIComponent(tkr)}&range=${F.range}${F.interval!=='1d'?'&interval='+F.interval:''}`);
   const d = await r.json();
-  let bars = (d&&d.success&&Array.isArray(d.bars) ? d.bars : [])
+  // 서버가 실패로 답하면 '봉이 30개보다 적다'가 아니라 못 받은 것이다(2026-12-12 — 예전엔 둘 다 개수 부족으로 보였다)
+  if (!(d && d.success)) throw new Error('시세 서버가 답하지 않았습니다');
+  let bars = (Array.isArray(d.bars) ? d.bars : [])
     .filter(b=>b && b.complete!==false && [b.o,b.h,b.l,b.c].every(v=>Number.isFinite(v)&&v>0));
   if (frame!=='D') bars = chsMergeBars(bars, frame);
   const need = frame==='D' ? 30 : frame==='Y' ? 2 : 10;
@@ -895,8 +895,7 @@ function chsMeasureBtn(){
   return `<div class="owner-tabs" role="group" aria-label="구간 재기"><button class="owner-btn${_chsMeasureOn?' active':''}" data-chs-measure="1" aria-pressed="${_chsMeasureOn}" onclick="chsMeasureToggle()" title="켜고 차트 위에서 누른 채 끌면 두 날짜 사이 등락률이 나옵니다">구간 재기</button></div>`;
 }
 function chsOwner(o){ _chsOwner = o; cbRenderChart(); }
-function chsPick(t){ _chsTkr = t; _chsPickInfo = chsInfoFor(t); _chsSearchErr = null; chsRemember(t); cbRenderChart(); }
-function chsRemember(t){ const at = _chsRecent.indexOf(t); if (at>=0) _chsRecent.splice(at,1); _chsRecent.unshift(t); _chsRecent.length = Math.min(_chsRecent.length, CHS_RECENT_MAX); }
+function chsPick(t){ _chsTkr = t; _chsPickInfo = chsInfoFor(t); _chsSearchErr = null; cbRenderChart(); }
 function chsToggle(k){ if (!(k in _chsShow)) return; _chsShow[k] = !_chsShow[k]; cbRenderChart(); cbRestoreFilterFocus('cb-chart2','data-chs-show',k); }
 // 종목 검색 — 내 종목 이름·티커가 맞으면 바로, 국내 6자리 코드·미국 티커 모양이면 그대로 봉을 받아 보고,
 // 그 밖(회사 이름)이나 실패하면 앱의 종목 검색(/api/get-stock — 국내 네이버·해외 Yahoo)으로 티커를 찾는다.
@@ -965,11 +964,11 @@ async function chsSearch(q){
       const t = a.tkr+'/'+b.tkr, fr = _chsFrame==='Y' ? 'M' : _chsFrame;
       _chsCache[chsCacheKey(t, fr)] = await chsFetchBars(t, fr);
       _chsNames[a.tkr] = a.name; _chsNames[b.tkr] = b.name;
-      _chsTkr = t; _chsPickInfo = chsInfoFor(t); _chsQuery = ''; _chsQuery2 = ''; chsRemember(t);
+      _chsTkr = t; _chsPickInfo = chsInfoFor(t); _chsQuery = ''; _chsQuery2 = '';
     } else {
       const info = await chsResolve(q);
       _chsNames[info.tkr] = info.name;
-      _chsTkr = info.tkr; _chsPickInfo = info; _chsQuery = ''; chsRemember(info.tkr);
+      _chsTkr = info.tkr; _chsPickInfo = info; _chsQuery = '';
     }
   } catch(e){ _chsSearchErr = (e&&e.message)||'검색 실패'; }
   finally { _chsSearchBusy = false; }
@@ -1482,11 +1481,9 @@ function cbRenderChart(){
   const list = chsHoldings(ownerF), F = chsFrame(), frame = CHS_FRAMES[_chsFrame] ? _chsFrame : 'D';
   if (!F.ranges[_chsRange]) _chsRange = F.def;
   // 처음 들어오면 내 종목 첫째(평가액 순)를 보여 주고, 그 뒤로는 검색한 종목을 유지한다
-  if (!_chsTkr && list[0]){ _chsTkr = list[0].tkr; _chsPickInfo = {tkr:list[0].tkr, name:list[0].name, cur:list[0].cur, ref:list[0].ref}; chsRemember(_chsTkr); }
+  if (!_chsTkr && list[0]){ _chsTkr = list[0].tkr; _chsPickInfo = {tkr:list[0].tkr, name:list[0].name, cur:list[0].cur, ref:list[0].ref}; }
   cbSetHead('공부용 · 매매 신호 아님', cbOwnerBtns(_chsOwner,'chsOwner'));
-  // 검색 줄 — 검색 상자 · 보기 · 최근 조회 5개를 한 줄에(2026-11-26 사용자 요청 — '내 종목' 목록은 뺐다)
-  const chip = (t, on) => { const nm = chsNameOf(t); return `<button class="trd-chip${on?' is-on':''}" onclick="chsPick('${cbEsc(t)}')" title="${cbEsc(nm)}${nm!==t?' · '+cbEsc(t):''}"${on?' aria-current="true"':''}>${cbEsc(nm)}</button>`; };
-  const recent = _chsRecent.slice(0, CHS_RECENT_MAX);
+  // 검색 줄 — 검색 상자 · 보기 · 비교 · 연습 한 줄('내 종목' 목록은 2026-11-26, '최근' 종목 칩은 2026-12-12 사용자 결정으로 뺐다 — 좁은 창에서 제 줄로 내려가 여백만 만들었다)
   const search = `<div class="chs-search">
       <form class="chs-form${_chsCompare?' is-compare':''}" onsubmit="event.preventDefault();chsSearch()">
         <label class="sr-only" for="chs-q">${_chsCompare?'기준 종목':'종목 이름·티커·코드'}</label>
@@ -1496,7 +1493,6 @@ function cbRenderChart(){
         <label class="chs-cmp" title="두 종목의 가격 비율(앞 ÷ 뒤)을 봉 차트로 — 오르면 앞 종목이 상대적으로 강함"><input type="checkbox" data-chs-cmp="1"${_chsCompare?' checked':''} onchange="chsCompareToggle(this.checked)"> 비교</label>
       </form>
       <div class="chs-prac-start" role="group" aria-label="차트 연습"><span>연습</span><button type="button" class="trd-chip" onclick="chsPracStart('rand')" title="지난 차트의 오른쪽을 가리고 다음 20봉이 오를지 내릴지 맞혀 봅니다">다음 20봉 맞히기</button><button type="button" class="trd-chip" onclick="chsPracStart('pat')" title="쌍바닥·쌍봉·머리어깨·역머리어깨 예시로 이름과 다음 20봉을 맞혀 봅니다">패턴 문제</button></div>
-      ${recent.length?`<div class="chs-recent" role="group" aria-label="최근 조회"><span>최근</span>${recent.map(t=>chip(t, t===_chsTkr)).join('')}</div>`:''}
       ${_chsSearchErr?`<p class="trd-err chs-err" role="alert">${cbEsc(_chsSearchErr)}</p>`:''}
     </div>`;
   if (!_chsTkr){

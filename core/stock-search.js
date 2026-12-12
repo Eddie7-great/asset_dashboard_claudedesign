@@ -765,8 +765,9 @@ function holdingsWeightHtml(val, total, max, cls){
   const v=Number(val)||0;
   const color=(typeof CB_CLS!=='undefined'&&CB_CLS[cls]?.color)||'var(--acc)';
   const width=max>0?Math.max(2,v/max*100):0;
-  const pct=total>0?v/total*100:0;
-  return `<span class="holdings-weight"><span class="home-weight-bar" aria-hidden="true"><i style="width:${width.toFixed(1)}%;background:${color}"></i></span><span class="holdings-weight-pct">${pct.toFixed(1)}%</span></span>`;
+  // 평가액 합이 0(가격을 하나도 못 받음)이면 비중은 '—' — 예전엔 줄마다 0.0% 를 지어냈다(2026-12-12)
+  const pct=total>0?(v/total*100).toFixed(1)+'%':'—';
+  return `<span class="holdings-weight"><span class="home-weight-bar" aria-hidden="true"><i style="width:${width.toFixed(1)}%;background:${color}"></i></span><span class="holdings-weight-pct">${pct}</span></span>`;
 }
 // 수익률 칸 아랫줄 막대(2026-12-09 '시각화 극한까지') — 평가액 칸 비중 막대와 같은 자리·모양. 길이는 그 표의 가장 큰 |수익률| 대비,
 // 음수가 섞인 표는 0 을 가운데 둔 양쪽 막대(오른 것은 오른쪽 초록, 내린 것은 왼쪽 빨강). 숫자는 윗줄에 있어 막대만 그린다.
@@ -818,7 +819,9 @@ function updateOverflowTooltip(el){
   if (!el) return false;
   const watches = el.querySelectorAll('[data-overflow-watch]');
   const targets = watches.length ? Array.from(watches) : [el];
-  const clipped = targets.some(node=>node.scrollWidth > node.clientWidth + 1);
+  // 가로 말줄임뿐 아니라 줄 수 제한(-webkit-line-clamp)으로 아래가 잘린 설명도 잘림으로 본다(2026-12-12 리스크 설명 2줄).
+  const clamped = node => node.scrollHeight > node.clientHeight + 1 && typeof getComputedStyle==='function' && (getComputedStyle(node).webkitLineClamp||'none')!=='none';
+  const clipped = targets.some(node=>node.scrollWidth > node.clientWidth + 1 || clamped(node));
   if (clipped) el.setAttribute('data-tip', el.getAttribute('data-overflow-tip') || '');
   else el.removeAttribute('data-tip');
   return clipped;

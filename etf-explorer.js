@@ -311,6 +311,13 @@ function cbRenderEtfExplorer(){
   cbSetHead('공시 구성 기준 · 실시간 매매 아님',cbOwnerBtns(_etfOwner,'etfOwner'));
   cbEnsureEtfHoldings();
   const m=etfModel(),q=m.quality,link=etfSourceLink(m.entry);
+  // 고른 소유주에게 ETF 가 없으면 빈 칸 여섯 개(분포·구성종목·겹침…)를 늘어놓지 않고 빈 화면 한 벌(cbEmptyHtml) 하나로 말한다(2026-12-12 점검).
+  if(!m.funds.length&&typeof cbEmptyHtml==='function'){
+    const who=_etfOwner&&_etfOwner!=='전체'?_etfOwner:'';
+    root.innerHTML=`<div class="cb-panel">${cbEmptyHtml(`${who?cbEsc(who)+'에게 ':''}보유 ETF가 없습니다`,'ETF를 등록하면 ETF가 담은 회사와 내가 직접 가진 종목이 겹치는지 보여 드립니다.',
+      who?[{label:'가족 전체 보기',onclick:"etfOwner('전체')"}]:(typeof CB_EMPTY_ADD!=='undefined'?[CB_EMPTY_ADD]:[]))}</div>`;
+    return;
+  }
   if(_etfSelected==='')_etfSelected=cbStrip(q.rows[0]?.t);
   const focus=document.activeElement?.id,selection=document.activeElement?.selectionStart;
   const counts=m.funds.reduce((a,f)=>{const q=etfQuality(cbEtfDoc()?.etfs?.[f.code]);a[q.reliable?'ok':'check']++;return a;},{ok:0,check:0});
@@ -326,7 +333,6 @@ function cbRenderEtfExplorer(){
     <div class="cb-panel holdings-kpi etf-kpi"><span>평가손익</span><b style="${fundGain==null?'':cbUpDn(fundGain)}">${fundGain==null?'—':cbSignDisp(fundGain)}</b><small>${fundGainPct==null?'':`<em style="${cbUpDn(fundGain)}">${(fundGainPct>=0?'+':'')+fundGainPct.toFixed(1)}%</em> · `}매입금액 ${fundCost==null?'—':cbDisp(fundCost)}</small></div>
     <div class="cb-panel holdings-kpi etf-kpi"><span>보유 수량</span><b>${fundQty.toLocaleString(undefined,{maximumFractionDigits:4})}${cbEsc(fundUnit)}</b><small>평균 매입단가 ${fundAvgPrice==null?'—':cbDisp(fundAvgPrice)}</small></div></div>
     ${window._etfLoadError?'<p class="etf-notice" role="status">자료 파일을 읽지 못했습니다. 마지막 정상 자료가 있으면 유지합니다. 다시 확인해 주세요.</p>':''}
-    ${m.funds.length?'': '<p class="etf-notice">선택한 구성원에게 보유 ETF가 없습니다.</p>'}
     <div class="etf-layout"><section class="cb-panel etf-visual-card"><div class="etf-section-title"><b>구성 비중 분포</b><span>상위 12종목 · 막대를 눌러 상세 확인</span></div>
     ${etfRankChart(q.rows)}
     <div class="etf-coverage"><span>조회된 주식 비중</span><b>${q.rows.length?etfWeightSum(q.rows).toFixed(2)+'%':'—'}</b><small>순자산 대비 원래 비중 · 현금·채권은 제외하며 100%로 환산하지 않습니다.${etfWeightSum(q.rows)>100?' 합계가 100%를 넘는 것은 담보 위에 기초자산이 명시된 스왑을 얹은 구조여서이며, 그대로 표시합니다.':''}</small></div></section>

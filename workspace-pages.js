@@ -113,7 +113,8 @@ function cbRenderAccounts(){
   const tree=cbSortRows('acct',finAccountTree(treeRows),sortGet).map(o=>({...o,
     brokers:cbSortRows('acct',o.brokers,sortGet).map(b=>({...b,accounts:cbSortRows('acct',b.accounts,sortGet)}))}));
   _acctKeys=[]; tree.forEach(o=>o.brokers.forEach(b=>b.accounts.forEach(a=>_acctKeys.push(a.key))));
-  const pct=v=>v.toFixed(1)+'%';
+  // 평가액 합이 0(가격을 하나도 못 받음)이면 비중을 '0.0%' 로 채우지 않고 '—'(2026-12-12 빈 데이터 점검)
+  const pct=v=>data.total>0?v.toFixed(1)+'%':'—';
   const bar=(share,cls)=>`<span class="fin-tree-bar${cls?' '+cls:''}"><i style="width:${Math.max(0,Math.min(100,share)).toFixed(2)}%"></i></span>`;
   const gainCell=(gain,cost,unknown)=>{
     const p=cost>0?gain/cost:null;

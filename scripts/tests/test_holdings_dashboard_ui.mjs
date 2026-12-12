@@ -113,7 +113,7 @@ assert.match(workspaceSource, /#view-holdings \.holdings-inline-cell\.holdings-a
   const w = dcaContext.holdingsWeightHtml(25, 200, 50, 'us')
   assert.match(w, /<span class="holdings-weight-pct">12\.5%<\/span>/, '비중 숫자는 평가액 합계 대비')
   assert.match(w, /width:50\.0%/, '막대 길이는 표에서 가장 큰 평가액 대비')
-  assert.match(dcaContext.holdingsWeightHtml(0, 0, 0, 'us'), /0\.0%/, '합계 0 이어도 NaN 을 찍지 않음')
+  assert.match(dcaContext.holdingsWeightHtml(0, 0, 0, 'us'), /holdings-weight-pct">—<\/span>/, '합계 0 이면 비중은 — (NaN·지어낸 0.0% 없음)')
   assert.match(scriptSource, /const _wTotal=sumOf\('total'\);/, '비중 분모는 평가액 숫자 카드와 같은 합계')
   assert.equal((scriptSource.match(/<!--w:\$\{(current|cashKRW)\}:/g) || []).length, 4, '네 자산군 표 모두 평가액 칸에 비중을 단다')
 }

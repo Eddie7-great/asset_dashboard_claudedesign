@@ -347,8 +347,9 @@ assert.deepEqual(Array.from(acctTree[0].brokers).map(b => b.broker), ['A증권',
 assert.equal(acctTree[0].value, 500_000_000, '소유주 소계는 계좌 평가액의 합(새 계산 없음)')
 assert.equal(Math.round(acctTree[0].share), 100, '소유주 비중은 계좌 비중의 합')
 context.cbRenderPlan()
-assert.match(elements['cb-rebal2'].innerHTML, /계좌 배치 진단[\s\S]*fin-ice[\s\S]*fin-tree-row lv0[\s\S]*fin-tree-row lv1[\s\S]*fin-tree-row lv2[\s\S]*연간 현금흐름 참고/, '계좌 배치 진단은 3층 면적 막대 + 소유주→증권사→계좌 트리이고 ISA 는 연간 현금흐름 참고로 표시')
+assert.match(elements['cb-rebal2'].innerHTML, /계좌 배치 진단[\s\S]*fin-ice[\s\S]*fin-tree-row lv0[\s\S]*fin-tree-row lv2 is-merged is-acc[\s\S]*연간 현금흐름 참고/, '계좌 배치 진단은 3층 면적 막대 + 소유주→증권사→계좌 트리이고 ISA 는 연간 현금흐름 참고로 표시')
 assert.doesNotMatch(elements['cb-rebal2'].innerHTML, /fin-account-table|fin-acct-card/, '예전 표·카드는 없앴다')
+assert.doesNotMatch(elements['cb-rebal2'].innerHTML, /fin-tree-row lv1/, '계좌가 하나뿐인 증권사는 따로 줄을 두지 않고 "증권사 ■ 계좌" 한 줄(사용자 결정 2026-12-12 — 같은 숫자 반복)')
 context.cbAllRows = originalAllRows
 
 
