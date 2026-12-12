@@ -1484,7 +1484,7 @@ button,input,select,textarea{font-family:var(--font-ui)}
   #view-holdings .pt-table-fixed col.hc-acc{width:74px!important}
   #view-holdings .pt-table-fixed col.hc-name{width:auto!important}
   #view-holdings .pt-table-fixed col.hc-dca{width:76px!important}
-  #view-holdings .pt-table-fixed col.hc-qty{width:56px!important}
+  #view-holdings .pt-table-fixed col.hc-qty{width:62px!important}
   #view-holdings .pt-table-fixed col.hc-avg{width:86px!important}
   #view-holdings .pt-table-fixed col.hc-cur{width:92px!important}
   #view-holdings .pt-table-fixed col.hc-val{width:96px!important}
@@ -1492,10 +1492,10 @@ button,input,select,textarea{font-family:var(--font-ui)}
   #view-holdings .pt-table-fixed col.hc-pct{width:60px!important}
   #view-holdings .pt-table-fixed col.hc-act{width:56px!important}
   /* 평균단가·현재가 86·92px 은 코인 9자리 값 몫 — 주식·금 탭은 80px(백만 원대 주가 '₩1,120,000' 까지) 로 두고 그 폭을 종목 이름에(이름이 세 줄·한 글자 꺾임이 됐다).
-     수량 56px('1,200 주'), 평가손익 100px(1억 넘는 손익 '+₩123,456,789') — 2026-12-12 '…'로 잘렸다 */
+     수량 62px('12,000 주', 2026-12-13 — 56px 은 다섯 자리 수량이 잘렸다), 평가손익 100px(1억 넘는 손익 '+₩123,456,789') — 2026-12-12 '…'로 잘렸다 */
   #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-avg,#view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-cur{width:80px!important}
-  #view-holdings .pt-table-fixed{min-width:876px}
-  #view-holdings .pt-table-fixed:has(col.hc-own){min-width:946px}
+  #view-holdings .pt-table-fixed{min-width:882px}
+  #view-holdings .pt-table-fixed:has(col.hc-own){min-width:952px}
 }
 @media(min-width:769px) and (max-width:1200px){
   #view-holdings .pt-table-wrap{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
@@ -1514,7 +1514,7 @@ button,input,select,textarea{font-family:var(--font-ui)}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-acc{width:74px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-name{width:auto!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-dca{width:76px!important}
-  body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-qty{width:56px!important}
+  body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-qty{width:62px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-avg{width:86px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-cur{width:92px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-val{width:96px!important}
@@ -1522,8 +1522,8 @@ button,input,select,textarea{font-family:var(--font-ui)}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-pct{width:60px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-act{width:56px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-avg,body:has(#add-modal.active) #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-cur{width:80px!important}
-  body:has(#add-modal.active) #view-holdings .pt-table-fixed{min-width:876px}
-  body:has(#add-modal.active) #view-holdings .pt-table-fixed:has(col.hc-own){min-width:946px}
+  body:has(#add-modal.active) #view-holdings .pt-table-fixed{min-width:882px}
+  body:has(#add-modal.active) #view-holdings .pt-table-fixed:has(col.hc-own){min-width:952px}
 }
 /* 매수·매도 입력(2026-11-17) — 종목명이 버튼이다. 밑줄은 hover·포커스에서만 */
 .holdings-trade-link{cursor:pointer}

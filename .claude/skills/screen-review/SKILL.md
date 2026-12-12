@@ -47,6 +47,16 @@ node scripts/screen-review/review.mjs compare --before /tmp/sr/before --after /t
 - 숫자는 `tabular-nums`, 말줄임표는 `…`, 세그먼트 안 버튼 모서리는 `--r-sm`, 창 안 스크롤은 `overscroll-behavior: contain`.
 - 움직임은 토큰만, 진입 애니메이션은 `.is-entering` 아래에서만, 움직임 줄이기에서 꺼지는가.
 
+자동 검사 — **보고하기 전에 늘**(2026-12-13 Eddie '수정 더이상 안하게끔' — 손으로 하던 점검을 도구로 남겼다)
+```bash
+node scripts/screen-review/review.mjs scan --views cdash,holdings                 # 기본 예시: 1440·1280·1024·390px
+node scripts/screen-review/review.mjs scan --fixture big --views holdings,cdash    # 큰 금액: 1억 넘는 종목·다섯 자리 수량·백만 원대 주가
+node scripts/screen-review/review.mjs scan --fixture empty --views cdash,risk2     # 보유 없음: 지어낸 숫자(60점·'매입 1원')가 없나
+node scripts/screen-review/review.mjs numbers                                      # 소유주 넷의 합 = 전체(홈·보유·계좌·배당·적립식)
+```
+- `결함 없음` 이 나올 때까지 고친다. 표 머리글 정렬 화살표·말풍선 있는 이름 말줄임·스스로 옆으로 미는 표는 도구가 이미 뺀다.
+- 계산을 바꿨으면 그 화면 숫자를 예시 데이터로 손 계산해 맞춰 본다(종목 금액 = 수량 × 가격 × 환율, 기본 환율 1,380).
+
 자동 검사(가끔, 여러 화면을 크게 바꿨을 때)
 ```bash
 git clone --depth 1 https://github.com/pbakaus/impeccable /tmp/imp      # 저장소에 설치하지 않는다

@@ -6,6 +6,9 @@
 //        [--widths 1440] [--repo <앱 폴더>] [--inject a.js,b.js] [--impeccable <detect-antipatterns-browser.js>]
 //   node scripts/screen-review/review.mjs compare --before <폴더> --after <폴더> --out <그림.png> [--view cdash] [--width 1440]
 //   node scripts/screen-review/review.mjs contrast [--views cdash,perf2] [--themes light,dark] [--repo <앱 폴더>] [--inject a.css] [--out 결과.json]
+//   node scripts/screen-review/review.mjs scan [--views ...(기본 전부)] [--widths 1440,1280,1024,390] [--themes light] — 숫자 잘림·카드 밖 넘침·12px 미만·NaN·스크립트 오류
+//   node scripts/screen-review/review.mjs numbers — 소유주 넷의 합 = 전체(홈·보유·배당·적립식 숫자 칸)
+//   모든 명령에 --fixture default|empty|big|<파일> (기본 default = fixture.mjs, empty = 보유 없음, big = 큰 금액)
 //
 // 브라우저 밖으로는 나가지 않는다: /api/* 는 가짜 응답, CDN·글꼴은 npm 꾸러미를 받아 대신 준다(클라우드 프록시가 CDN 을 막는다).
 import fs from 'node:fs'
@@ -13,8 +16,11 @@ import path from 'node:path'
 import os from 'node:os'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { fileURLToPath } from 'node:url'
-import { assets, ext, benchFor, divFor } from './fixture.mjs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+// 예시 데이터 고르기 — 빈 데이터·큰 금액에서도 같은 점검을 돌린다(2026-12-13)
+const FIXTURES = { default: './fixture.mjs', empty: './fixture-empty.mjs', big: './fixture-big.mjs' }
+const FIX_ARG = (() => { const i = process.argv.indexOf('--fixture'); return i > 0 ? process.argv[i + 1] : 'default' })()
+const { assets, ext, benchFor, divFor } = await import(FIXTURES[FIX_ARG] ? new URL(FIXTURES[FIX_ARG], import.meta.url).href : pathToFileURL(path.resolve(FIX_ARG)).href)
 
 const require = createRequire(import.meta.url)
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -231,9 +237,107 @@ async function compare(o) {
   console.log('붙임', o.out)
 }
 
+// 모든 화면 × 폭 × 테마에서 결함을 센다 — 숫자 잘림(…)·카드 밖 넘침·화면 밖·12px 미만 글자·NaN/undefined·스크립트 오류.
+// 일부러 그런 것은 빼고 센다: 표 머리글 정렬 화살표(머리글 칸 밖 8px 안), 이름·설명 말줄임에 말풍선이 있는 것, 스스로 옆으로 미는 표.
+const ALL_VIEWS = 'cdash,perf2,risk2,chart2,trend2,value2,macro2,screen2,divm,gift2,tax2,dca2,plan2,rebal2,sim2,etf2,data2,acct2,cal2,more2,report2,reporty,holdings,cashflow,bubble'
+function scanPage() {
+  const view = document.querySelector('.view-section.active') || document.body
+  const out = []
+  const vis = el => { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' }
+  const label = el => `${el.tagName.toLowerCase()}${el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : ''} "${(el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 50)}"`
+  const numeric = el => /[0-9]/.test(el.textContent || '') && /[₩$%¥]|[0-9],[0-9]{3}|주|개|원/.test(el.textContent || '')
+  const tipped = el => !!el.closest('[data-tip],[title],[data-overflow-tip]')
+  // 표를 감싼 칸(카드 자신 포함)이 옆으로 미는 칸이면 넘친 게 아니다 — 좁은 창 배당·적립식 표는 일부러 옆으로 민다
+  const inScroll = (el, stop) => { for (let p = el.parentElement; p; p = p.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(p).overflowX)) return true; if (p === stop) break } return false }
+  const all = [...view.querySelectorAll('*')].filter(el => !el.closest('svg') && !el.closest('.sr-only') && vis(el))
+  for (const el of all) {
+    const cs = getComputedStyle(el), hasText = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+    const over = el.scrollWidth - el.clientWidth
+    const sortArrow = el.matches('th.sortable') && over <= 8
+    if (!sortArrow && over > 1 && el.clientWidth > 0 && (cs.textOverflow === 'ellipsis' || ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && hasText))) {
+      if (numeric(el) || !tipped(el)) out.push({ kind: numeric(el) ? '숫자 잘림' : '말풍선 없는 잘림', el: label(el), over })
+    }
+    if (!hasText) continue
+    const panel = el.closest('.cb-panel, .modal-content, .modal-box')
+    if (panel && panel !== el && !inScroll(el, panel)) {
+      const r = el.getBoundingClientRect(), pr = panel.getBoundingClientRect(), d = Math.max(r.right - pr.right, pr.left - r.left)
+      if (d > 2) out.push({ kind: '카드 밖', el: label(el), over: Math.round(d) })
+    }
+    const r = el.getBoundingClientRect()
+    if (r.right > document.documentElement.clientWidth + 2 && !inScroll(el, null)) out.push({ kind: '화면 밖', el: label(el) })
+    const f = parseFloat(cs.fontSize)
+    if (f < 11.5) out.push({ kind: '12px 미만', el: label(el), fs: f })
+  }
+  if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push({ kind: '문서 가로 스크롤', sw: document.documentElement.scrollWidth })
+  const txt = view.innerText || ''
+  for (const bad of ['NaN', 'undefined', 'Infinity', '[object', 'null원']) if (txt.includes(bad)) out.push({ kind: '이상한 글자', el: txt.slice(Math.max(0, txt.indexOf(bad) - 30), txt.indexOf(bad) + 20).replace(/\s+/g, ' ') })
+  return out
+}
+async function scan(o) {
+  const { chromium } = require('playwright')
+  const repo = path.resolve(o.repo || REPO_DEFAULT)
+  const browser = await chromium.launch()
+  let total = 0
+  for (const width of list(o.widths, '1440,1280,1024,390').map(Number)) {
+    const { p, errors } = await openApp(browser, repo, width)
+    for (const theme of list(o.themes, 'light')) for (const view of list(o.views, ALL_VIEWS)) {
+      errors.length = 0
+      await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
+      await p.waitForTimeout(1000)
+      const found = (await p.evaluate(scanPage)).concat(errors.map(e => ({ kind: '스크립트 오류', el: e })))
+      const seen = new Set(), uniq = found.filter(f => { const k = f.kind + f.el; if (seen.has(k)) return false; seen.add(k); return true })
+      total += uniq.length
+      if (uniq.length) { console.log(`${view} ${theme} ${width}px — ${uniq.length}건`); uniq.slice(0, 8).forEach(f => console.log('   ', f.kind, f.el || '', f.over ? `(${f.over}px)` : '')) }
+    }
+    await p.close()
+  }
+  await browser.close()
+  console.log(total ? `결함 후보 ${total}건 (--fixture ${FIX_ARG})` : `결함 없음 (--fixture ${FIX_ARG})`)
+  if (total) process.exitCode = 1
+}
+// 소유주 넷(본인·아내·자녀1·아버지)의 숫자 칸을 더하면 '전체'와 같은가 — 같은 이름의 칸만, 금액(₩)만 비교한다.
+async function numbers(o) {
+  const { chromium } = require('playwright')
+  const repo = path.resolve(o.repo || REPO_DEFAULT)
+  const browser = await chromium.launch()
+  const { p, errors } = await openApp(browser, repo, 1440)
+  const OWNERS = ['전체', '본인', '아내', '자녀1', '아버지']
+  let bad = 0, checked = 0
+  for (const view of list(o.views, 'cdash,holdings,acct2,divm,dca2')) {
+    const by = {}
+    for (const ow of OWNERS) {
+      by[ow] = await p.evaluate(([v, ow]) => {
+        switchView(v)
+        const btn = [...document.querySelectorAll('#cb-head-widgets [data-owner], #page-head .owner-tabs button')].find(b => (b.dataset.owner || b.textContent.trim()) === ow && b.offsetParent !== null)
+        if (btn) btn.click()
+        const m = {}
+        document.querySelectorAll('.view-section.active .pro-kpi').forEach(k => {
+          const name = (k.querySelector('small')?.textContent || '').trim(), v = (k.querySelector('.pro-kpi-v b')?.textContent || '').trim()
+          const n = v.match(/^([+\-−]?)₩([\d,]+)$/)
+          if (name && n) m[name] = (n[1] && n[1] !== '+' ? -1 : 1) * Number(n[2].replace(/,/g, ''))
+        })
+        return m
+      }, [view, ow])
+      await p.waitForTimeout(300)
+    }
+    for (const [name, tot] of Object.entries(by['전체'])) {
+      const parts = OWNERS.slice(1).map(ow => by[ow][name])
+      if (parts.some(v => v == null)) continue
+      const sum = parts.reduce((a, b) => a + b, 0); checked++
+      if (Math.abs(sum - tot) > 1) { bad++; console.log(`${view} '${name}' 전체 ${tot.toLocaleString()} ≠ 소유주 합 ${sum.toLocaleString()}`) }
+    }
+  }
+  await browser.close()
+  if (errors.length) console.log('스크립트 오류:\n  ' + [...new Set(errors)].join('\n  '))
+  console.log(`소유주 합 대조 ${checked}칸 중 어긋남 ${bad}칸 (--fixture ${FIX_ARG})`)
+  if (bad || errors.length) process.exitCode = 1
+}
+
 const o = args(process.argv.slice(2))
 const cmd = o._[0]
 if (cmd === 'shot') await shot(o)
 else if (cmd === 'compare') await compare(o)
 else if (cmd === 'contrast') await contrast(o)
+else if (cmd === 'scan') await scan(o)
+else if (cmd === 'numbers') await numbers(o)
 else { console.log('쓰는 법: review.mjs shot --out <폴더> ... | review.mjs compare --before <폴더> --after <폴더> --out <그림.png> | review.mjs contrast --views cdash'); process.exitCode = 1 }

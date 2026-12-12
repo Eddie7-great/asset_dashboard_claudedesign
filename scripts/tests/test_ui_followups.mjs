@@ -1057,3 +1057,37 @@ console.log('PASS: 2026-12-12 깊은 점검')
   assert.equal(ctx.addModalFirstField(modal), search, '주식은 종목 검색 칸')
   assert.match(scriptSource, /requestAnimationFrame\(\(\)=>addModalFirstField\(modal\)\?\.focus\(\)\)/)
 }
+
+// 2026-12-13 계산 점검 — 세금 카드 줄이 과세표준까지 덧셈·뺄셈으로 맞아떨어진다(예전 '기본공제 ×2 −5,000,000' 은 사람 수 × 한도라 셈이 안 맞았다)
+{
+  const ctx = { Math, Number, cbEsc: v => String(v), cbKrw: n => (n < 0 ? '-' : '') + '₩' + Math.abs(Math.round(n)).toLocaleString('ko-KR') }
+  vm.createContext(ctx)
+  vm.runInContext(extractFunction(cobaltSource, 'cbTaxBaseRows'), ctx)
+  const won = s => Number(String(s).replace(/[^\d]/g, '')) * (/^−|^-/.test(s) ? -1 : 1)
+  const D = 2500000
+  const cases = [
+    [{ label: '본인', genFgn: 5500000 }, { label: '아내', genFgn: 1000000 }],
+    [{ label: '본인', genFgn: 5500000 }, { label: '아내', genFgn: 1000000 }, { label: '아버지', genFgn: -700000 }],
+    [{ label: '본인', genFgn: 1800000 }],
+    [{ label: '본인', genFgn: -300000 }],
+    [{ label: '본인', genFgn: 0, isaNet: 1 }, { label: '아내', genFgn: 9000000 }],
+  ]
+  for (const rows of cases) {
+    const realized = rows.reduce((t, r) => t + r.genFgn, 0)
+    const base = rows.reduce((t, r) => t + Math.max(0, r.genFgn - D), 0)
+    const lines = ctx.cbTaxBaseRows(rows, 'genFgn', D, '기본공제', '해외')
+    const sum = realized + lines.reduce((t, l) => t + won(l[1]), 0)
+    assert.equal(sum, base, `실현 ${realized} + 줄들 = 과세표준 ${base} (${rows.map(r => r.genFgn).join(',')})`)
+  }
+  const two = ctx.cbTaxBaseRows(cases[1], 'genFgn', D, '기본공제', '해외')
+  assert.equal(two[0][1], '−₩3,500,000', '쓴 공제 = 본인 250만 + 아내 100만(이익만큼만)')
+  assert.equal(two[1][1], '+₩700,000', '다른 사람 손실은 상계 못 해 다시 더한다')
+  assert.equal(ctx.cbTaxBaseRows(cases[0], 'genFgn', D, '기본공제', '해외').length, 1, '손실이 없으면 줄 하나')
+  assert.doesNotMatch(cobaltSource, /기본공제 ×\$\{|비과세 ×\$\{/, '사람 수 × 한도 줄은 없앴다')
+  // 화면 점검 도구 — 빈 데이터·큰 금액 예시와 잘림·소유주 합 검사(손으로 돌리던 것을 남겼다)
+  const review = fs.readFileSync(new URL('../screen-review/review.mjs', import.meta.url), 'utf8')
+  assert.match(review, /cmd === 'scan'\) await scan\(o\)/)
+  assert.match(review, /cmd === 'numbers'\) await numbers\(o\)/)
+  for (const f of ['fixture-empty.mjs', 'fixture-big.mjs']) assert.ok(fs.existsSync(new URL(`../screen-review/${f}`, import.meta.url)), f)
+}
+console.log('PASS: 2026-12-13 계산 점검')
