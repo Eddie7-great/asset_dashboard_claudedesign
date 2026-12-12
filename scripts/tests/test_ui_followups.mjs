@@ -508,7 +508,8 @@ assert.match(workspaceSource, /@media\(max-width:1599px\)\{\.pro-kpis\.is-cf\.is
 assert.doesNotMatch(workspaceSource, /\.pro-kpis\.is-cf \.pro-kpi\.is-wide/, '.is-six 없는 약한 선택자는 넓은 칸 키우기(.pro-kpis.is-six …)에 진다')
 assert.match(scriptSource, /cbProKpis\(cells,'is-cf is-six is-wrap'\)/, '현금 흐름 지표 줄은 is-cf·is-six 를 함께 단다')
 assert.match(financeSource, /fin-data-card-main[\s\S]*fin-data-card-meta[\s\S]*fin-data-support-grid/, '데이터 상태 카드와 안내 패널을 컴팩트 가로형으로 구성')
-assert.match(scriptSource, /표시할 자산이 없습니다\./, '비중 차트 빈 상태도 테마 글꼴과 한글 문구 사용')
+assert.match(scriptSource, /data-bubble-empty="1">' \+ \(typeof cbEmptyHtml === 'function'[\s\S]{0,80}cbEmptyHtml\(`\$\{who \? who \+ ' 소유의 ' : ''\}보유 자산이 없습니다`/, '비중 지도 빈 상태는 다른 화면과 같은 빈 화면 한 벌(cbEmptyHtml)')
+assert.match(scriptSource, /_renderBubbleSectorTable\(\[\], 0, isDarkTheme\(\)\);\n    return;/, '빈 비중 지도 옆에 앞서 본 소유주의 섹터 표를 남기지 않는다')
 assert.match(indexSource, /toggleAmountPrivacy\(\)[\s\S]*id="sidebar-privacy-btn"[\s\S]*금액 가리기/, '좌하단에 전역 금액 가리기 버튼 추가')
 assert.match(scriptSource, /AMOUNT_PRIVACY_KEY[\s\S]*MutationObserver[\s\S]*localStorage\.setItem/, '금액 가리기 상태를 저장하고 동적 화면에도 지속 적용')
 assert.match(styleSource, /body\.amount-privacy canvas,[\s\S]*body\.amount-privacy \.js-plotly-plot\{pointer-events:none!important\}/, '금액 가리기 중 차트 툴팁으로 금액이 노출되지 않게 차단')
@@ -1041,3 +1042,17 @@ console.log('PASS: 2026-12-12 전체 다시 점검')
   assert.doesNotMatch(etf, /선택한 구성원에게 보유 ETF가 없습니다/, '예전 한 줄 안내는 없앴다')
 }
 console.log('PASS: 2026-12-12 깊은 점검')
+
+// 금·현금 추가 창: 검색 줄이 숨으면 창 안의 보이는 첫 칸으로 초점이 간다(2026-12-12 3차 점검)
+{
+  const ctx = vm.createContext({ document: { getElementById: () => ({ disabled: false, getClientRects: () => [] }) } })
+  vm.runInContext(extractFunction(scriptSource, 'addModalFirstField'), ctx)
+  const hidden = { disabled: false, getClientRects: () => [] }
+  const shownEl = { id: 'gold', disabled: false, getClientRects: () => [1] }
+  const modal = { querySelectorAll: () => [hidden, shownEl] }
+  assert.equal(ctx.addModalFirstField(modal), shownEl, '검색 칸이 숨으면 보이는 첫 칸')
+  const search = { id: 'add-search', disabled: false, getClientRects: () => [1] }
+  ctx.document = { getElementById: () => search }
+  assert.equal(ctx.addModalFirstField(modal), search, '주식은 종목 검색 칸')
+  assert.match(scriptSource, /requestAnimationFrame\(\(\)=>addModalFirstField\(modal\)\?\.focus\(\)\)/)
+}

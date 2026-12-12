@@ -1484,15 +1484,16 @@ button,input,select,textarea{font-family:var(--font-ui)}
   #view-holdings .pt-table-fixed col.hc-acc{width:74px!important}
   #view-holdings .pt-table-fixed col.hc-name{width:auto!important}
   #view-holdings .pt-table-fixed col.hc-dca{width:76px!important}
-  #view-holdings .pt-table-fixed col.hc-qty{width:48px!important}
+  #view-holdings .pt-table-fixed col.hc-qty{width:56px!important}
   #view-holdings .pt-table-fixed col.hc-avg{width:86px!important}
   #view-holdings .pt-table-fixed col.hc-cur{width:92px!important}
   #view-holdings .pt-table-fixed col.hc-val{width:96px!important}
-  #view-holdings .pt-table-fixed col.hc-pl{width:94px!important}
+  #view-holdings .pt-table-fixed col.hc-pl{width:100px!important}
   #view-holdings .pt-table-fixed col.hc-pct{width:60px!important}
   #view-holdings .pt-table-fixed col.hc-act{width:56px!important}
-  /* 평균단가·현재가 86·92px 은 코인 9자리 값 몫 — 주식·금 탭은 74px 로 두고 그 폭을 종목 이름에(이름이 세 줄·한 글자 꺾임이 됐다) */
-  #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-avg,#view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-cur{width:74px!important}
+  /* 평균단가·현재가 86·92px 은 코인 9자리 값 몫 — 주식·금 탭은 80px(백만 원대 주가 '₩1,120,000' 까지) 로 두고 그 폭을 종목 이름에(이름이 세 줄·한 글자 꺾임이 됐다).
+     수량 56px('1,200 주'), 평가손익 100px(1억 넘는 손익 '+₩123,456,789') — 2026-12-12 '…'로 잘렸다 */
+  #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-avg,#view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-cur{width:80px!important}
   #view-holdings .pt-table-fixed{min-width:876px}
   #view-holdings .pt-table-fixed:has(col.hc-own){min-width:946px}
 }
@@ -1513,14 +1514,14 @@ button,input,select,textarea{font-family:var(--font-ui)}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-acc{width:74px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-name{width:auto!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-dca{width:76px!important}
-  body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-qty{width:48px!important}
+  body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-qty{width:56px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-avg{width:86px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-cur{width:92px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-val{width:96px!important}
-  body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-pl{width:94px!important}
+  body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-pl{width:100px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-pct{width:60px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed col.hc-act{width:56px!important}
-  body:has(#add-modal.active) #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-avg,body:has(#add-modal.active) #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-cur{width:74px!important}
+  body:has(#add-modal.active) #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-avg,body:has(#add-modal.active) #view-holdings .pt-table-fixed:not([data-grp="가상화폐"]) col.hc-cur{width:80px!important}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed{min-width:876px}
   body:has(#add-modal.active) #view-holdings .pt-table-fixed:has(col.hc-own){min-width:946px}
 }
@@ -2223,6 +2224,13 @@ body{font-variant-numeric:tabular-nums}
 .table-sort-btn,.pro-link,.cb-home-link,.scr-tkr,.scr-go,.editable-val-button,.btn-action{position:relative}
 .cb-sort-btn::before,.table-sort-btn::before,.pro-link::before,.cb-home-link::before,.scr-go::before,.editable-val-button::before,.btn-action::before{content:'';position:absolute;inset:-4px 0}
 .scr-tkr::before{content:'';position:absolute;inset:-4px -8px}
+/* 22px 짜리 ✎·✕(보유 관리 칸·세금 기록)는 옆으로도 1px 씩 — 누르는 범위 24px(2026-12-12 점검, 두 버튼 사이 2px 틈과 맞물린다).
+   결산 옆 점(12px)·사이드바 접기(폭 16px)·휴대폰 머리줄 ⓘ(22px)도 보이는 크기는 그대로 두고 누르는 범위만 24px 이상. */
+.btn-action::before{inset:-4px -1px}
+.rep-dots button::before{content:'';position:absolute;inset:-6px}
+.side-collapse-btn::before{content:'';position:absolute;inset:0 -4px}
+#page-head #page-sub-toggle{position:relative}
+#page-head #page-sub-toggle::before{content:'';position:absolute;inset:-1px}
 /* 데이터 상태 '상태 해석' 5칸 — 2열 격자에서 마지막 하나가 반쪽만 차지해 옆이 비었다. */
 .fin-guidance>p:last-child:nth-child(odd){grid-column:1/-1}
 /* 목표 카드 — 3열 격자에 2개면 셋째 칸이, 4개면 둘째 줄 두 칸이 빈다. 2·4개는 2열로. */

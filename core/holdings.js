@@ -277,9 +277,10 @@ function renderPortfolio(owner, opts) {
       // 숫자 글꼴(Manrope)은 한글 글꼴의 숫자보다 넓다 — 평가액 칸은 아랫줄 비중 막대까지 들어가게 둔다.
       // % 폭은 1366px 이상에서만 쓴다 — 더 좁은 창은 칸 이름(hc-*)으로 workspace-ui.css 가 숫자 칸을 내용 폭(px)으로 덮는다.
       // 증권사·계좌는 따로 두 칸, 한 줄씩(2026-12-10 소연).
+      // 수량·평균단가·현재가·평가손익은 '1,200 주'·'₩1,120,000'·'+₩123,456,789' 가 1520px(13px 글자)에서도 들어가는 폭(2026-12-12) — 종목 칸에서 덜었다.
       const widths=showOwner
-        ?['6.5%','6.5%','22%','8%','5.5%','7.5%','7.5%','10%','9%','6.5%','5.5%']
-        :['7.5%','7%','23.5%','8%','5.5%','8%','8%','11%','9.5%','6.5%','5.5%'];
+        ?['6.5%','6.5%','19.5%','8%','6%','8%','8%','10%','10%','6.5%','5.5%']
+        :['7.5%','7%','21%','8%','6%','8.5%','8.5%','11%','10.5%','6.5%','5.5%'];
       const colCls=['broker','acc','name','dca','qty','avg','cur','val','pl','pct','act'];
       colgroupHtml='<colgroup>'+ownerCol+widths.map((w,k)=>`<col class="hc-${colCls[k]}" style="width:${w}">`).join('')+'</colgroup>';
     }
@@ -409,7 +410,15 @@ function openAddModal(grp) {
   modal.classList.add('active');
   modal.setAttribute('aria-hidden','false');
   toggleModalFields();
-  requestAnimationFrame(()=>document.getElementById('add-search')?.focus());
+  requestAnimationFrame(()=>addModalFirstField(modal)?.focus());
+}
+// 창을 열 때 누를 첫 칸 — 주식·가상화폐는 종목 검색, 금·현금은 검색 줄이 숨어 있어 예전엔 초점이 창 뒤 화면에 남았다(2026-12-12).
+// 그때는 창 안에서 보이는 첫 입력 칸(닫기 단추 제외)으로 간다.
+function addModalFirstField(modal){
+  const search=document.getElementById('add-search');
+  const shown=el=>!!el&&!el.disabled&&el.getClientRects().length>0;
+  if(shown(search)) return search;
+  return modal?[...modal.querySelectorAll('input:not([type="hidden"]),select,textarea')].find(shown)||null:null;
 }
 function closeAddModal(){
   const modal=document.getElementById('add-modal');

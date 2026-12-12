@@ -627,7 +627,7 @@ function finIceFit(){
 }
 // 리밸런싱 '계좌 배치 진단' — 열: 평가액 · 비중 · 연 배당(세전 추정) · 상태·진단. 점검 대상은 색이 아니라 빗금과 배지 글자로도 알린다.
 function finAccountTreeHtml(tree,total){
-  const pct=v=>v.toFixed(1)+'%';
+  const pct=v=>total>0?v.toFixed(1)+'%':'—';   // 평가액 합 0 이면 비중 '—'(0.0% 를 지어내지 않는다)
   const bar=(share,cls)=>`<span class="fin-tree-bar${cls?' '+cls:''}"><i style="width:${Math.max(0,Math.min(100,share)).toFixed(2)}%"></i></span>`;
   const warn=tree.reduce((n,o)=>n+o.warn,0);
   const saving=tree.reduce((sum,o)=>sum+o.brokers.reduce((s2,b)=>s2+b.accounts.reduce((s3,a)=>s3+(a.tone==='warn'?a.saving:0),0),0),0);

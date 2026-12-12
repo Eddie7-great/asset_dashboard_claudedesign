@@ -368,7 +368,7 @@ function cbRenderDiv(){
   }));
 
   const divAnnual = list.reduce((s,x)=>s+x.incomeKRW,0);
-  const divCost = list.reduce((s,x)=>s+x.cost,0) || 1;
+  const divCost = list.reduce((s,x)=>s+x.cost,0);   // 산 값을 모르면 0 — 아래 칸이 —(예전 || 1 은 0.00% 를 지어냈다)
   // 평균 배당성장률 — 배당 이력으로 CAGR 이 산출된 종목만 배당수입 가중평균한다.
   // (전체 배당수입으로 나누면 이력이 없는 종목이 분모만 키워 0쪽으로 희석된다)
   const gList = list.filter(x=>x.g!=null);

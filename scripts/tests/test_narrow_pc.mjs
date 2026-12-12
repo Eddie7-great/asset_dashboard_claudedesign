@@ -47,14 +47,15 @@ assert.ok(divoBase < ws.indexOf('  .cb-divo-list{grid-template-columns:1fr}'), '
 assert.match(script, /const colCls=\['broker','acc','name','dca','qty','avg','cur','val','pl','pct','act'\];/, '칸 이름은 % 폭 배열과 같은 순서');
 assert.match(script, /<col class="hc-own" style="width:5\.5%">/);
 assert.match(script, /`<col class="hc-\$\{colCls\[k\]\}" style="width:\$\{w\}">`/);
-const HC = { own: 70, broker: 84, acc: 74, dca: 76, qty: 48, avg: 86, cur: 92, val: 96, pl: 94, pct: 60, act: 56 };
+const HC = { own: 70, broker: 84, acc: 74, dca: 76, qty: 56, avg: 86, cur: 92, val: 96, pl: 100, pct: 60, act: 56 };   // 수량 56·평가손익 100(2026-12-12 '1,200 주'·1억 넘는 손익)
 const hcBlock = ws.slice(ws.indexOf('@media(min-width:769px) and (max-width:1365px){'));
 const sideBlock = ws.slice(ws.indexOf('@media(min-width:1101px){\n  body:has(#add-modal.active) #view-holdings .pt-table td'));
 for (const [k, w] of Object.entries(HC)) {
   assert.match(hcBlock, new RegExp(`^[^]*?\\n  #view-holdings \\.pt-table-fixed col\\.hc-${k}\\{width:${w}px!important\\}`), `좁은 창 ${k} ${w}px`);
   assert.match(sideBlock, new RegExp(`body:has\\(#add-modal\\.active\\) #view-holdings \\.pt-table-fixed col\\.hc-${k}\\{width:${w}px!important\\}`), `수정 창 ${k} ${w}px`);
 }
-const hcSum = Object.values(HC).reduce((a, b) => a + b, 0);
+// 최소 폭은 주식 탭(평균단가·현재가 80px) 기준 — 코인 탭(86·92px)은 종목 칸이 그만큼 좁다
+const hcSum = Object.values({ ...HC, avg: 80, cur: 80 }).reduce((a, b) => a + b, 0);
 {
   const withOwner = Number(hcBlock.match(/#view-holdings \.pt-table-fixed:has\(col\.hc-own\)\{min-width:(\d+)px\}/)?.[1])
   const noOwner = Number(hcBlock.match(/#view-holdings \.pt-table-fixed\{min-width:(\d+)px\}/)?.[1])
@@ -63,8 +64,8 @@ const hcSum = Object.values(HC).reduce((a, b) => a + b, 0);
   assert.match(sideBlock, new RegExp(`:has\\(col\\.hc-own\\)\\{min-width:${withOwner}px\\}`), '수정 창도 같은 최소 폭')
 }
 assert.match(hcBlock, /col\.hc-name\{width:auto!important\}/, '남는 폭은 종목 칸');
-assert.match(hcBlock, /#view-holdings \.pt-table-fixed:not\(\[data-grp="가상화폐"\]\) col\.hc-avg,#view-holdings \.pt-table-fixed:not\(\[data-grp="가상화폐"\]\) col\.hc-cur\{width:74px!important\}/, '주식·금 탭 평균단가·현재가는 74px(코인만 9자리)');
-assert.match(sideBlock, /:not\(\[data-grp="가상화폐"\]\) col\.hc-cur\{width:74px!important\}/);
+assert.match(hcBlock, /#view-holdings \.pt-table-fixed:not\(\[data-grp="가상화폐"\]\) col\.hc-avg,#view-holdings \.pt-table-fixed:not\(\[data-grp="가상화폐"\]\) col\.hc-cur\{width:80px!important\}/, '주식·금 탭 평균단가·현재가는 80px(백만 원대 주가, 코인만 9자리)');
+assert.match(sideBlock, /:not\(\[data-grp="가상화폐"\]\) col\.hc-cur\{width:80px!important\}/);
 assert.match(ws, /#view-holdings \.holdings-asset-cell>\.holdings-inline-name\{overflow:visible;text-overflow:clip;white-space:normal;word-break:keep-all;overflow-wrap:anywhere\}/, '종목 이름은 두 줄로 — 한글 낱말 가운데서 끊지 않는다');
 assert.match(ws, /@media\(min-width:769px\) and \(max-width:1200px\)\{\s*#view-holdings \.pt-table-wrap\{overflow-x:auto;overflow-y:hidden;/, '1200px 이하는 표 안에서 옆으로(1201px 이상은 머리글 sticky 라 overflow visible)');
 assert.doesNotMatch(ws, /#view-holdings \.pt-table-fixed\{min-width:960px\}/, '수정 창 % 칸 + 960px 는 1366~1600px 에서 잘렸다');

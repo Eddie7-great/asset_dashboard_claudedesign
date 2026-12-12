@@ -325,7 +325,14 @@ function renderBubbleChart(mode) {
 
   if (baseItems.length === 0) {
     try { if (typeof Plotly !== 'undefined') Plotly.purge(container); } catch (e) {}
-    container.innerHTML = '<div style="color:var(--t3);text-align:center;padding:60px;font-family:var(--font-ui);font-weight:700" data-bubble-empty="1">표시할 자산이 없습니다.</div>';
+    // 빈 화면은 다른 화면과 같은 한 벌(cbEmptyHtml) — 소유주를 골랐으면 '가족 전체 보기', 아니면 종목 등록(2026-12-12 점검).
+    // 섹터 표도 함께 비운다(예전엔 앞서 본 소유주의 섹터 구성이 빈 지도 옆에 남았다).
+    const who = filterOwner ? _cfEsc(filterOwner) : '';
+    const acts = who ? [{ label: '가족 전체 보기', onclick: "setBubbleOwnerX('전체',document.getElementById('sunburst-owner-전체'))" }] : (typeof CB_EMPTY_ADD !== 'undefined' ? [CB_EMPTY_ADD] : []);
+    container.innerHTML = '<div data-bubble-empty="1">' + (typeof cbEmptyHtml === 'function'
+      ? cbEmptyHtml(`${who ? who + ' 소유의 ' : ''}보유 자산이 없습니다`, '주식·가상화폐·금·현금을 등록하면 무엇에 얼마나 담겨 있는지 칸 크기로 보여 드립니다.', acts)
+      : '<p class="pro-empty">보유 자산이 없습니다.</p>') + '</div>';
+    _renderBubbleSectorTable([], 0, isDarkTheme());
     return;
   }
   if (container.querySelector('[data-bubble-empty]')) {

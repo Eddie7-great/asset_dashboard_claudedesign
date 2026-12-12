@@ -188,6 +188,15 @@ assert.equal(partialCross.count, 0, '확인되지 않은 ETF 는 중복 합산�
 assert.equal(partialCross.provisional, true, '미확인 ETF 가 있으면 잠정으로 표시')
 assert.ok(partialCross.unknown.includes('HBM 반도체 ETF'), '미확인 ETF 이름을 남긴다')
 
+// 보유 자산이 없는 소유주 — 현금 0%·자산군 0개를 경고로 세어 '60점'을 지어내지 않는다(2026-12-12).
+const emptyRisk = context.cbRisk('자녀1')
+assert.equal(emptyRisk.empty, true, '보유 자산이 없으면 empty')
+assert.equal(emptyRisk.score, null, '점수를 내지 않는다')
+assert.equal(emptyRisk.grade, '자료 없음')
+assert.ok(emptyRisk.cards.every(c => c.lvl === 0 && c.status === '확인 필요' && c.meter === null), '항목은 모두 판정 보류(감점 없음)')
+assert.equal(emptyRisk.warns, 0, '경고 수 0')
+assert.equal(context.cbRisk('아내').empty, false, '보유가 있으면 평소대로')
+
 assert.match(source, /const gridRows=Math\.max\(Math\.ceil\(r\.cards\.length\/2\),Math\.ceil\(insights\.length\/2\)\)/,
   '카드 행 수를 고정하지 않는다 — 고정하면 새 카드가 화면에서 조용히 사라진다')
 

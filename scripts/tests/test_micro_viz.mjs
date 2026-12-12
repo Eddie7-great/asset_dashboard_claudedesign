@@ -109,7 +109,7 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
 {
   // 홈 지표 6칸 — 칸(key)마다 그 칸의 그림
   const homeKpi = key => { const s = cobalt.indexOf(`{key:'${key}',label:`); assert.ok(s >= 0, key); const e = cobalt.indexOf('\n    {key:', s + 10); return cobalt.slice(s, e > 0 && e - s < 1500 ? e : s + 1500) }
-  for (const [key, re] of [['nw', /viz:t30\?cbVizLine\(t30\.pts\.map\(p=>p\.v\)\):''/], ['day', /viz:dayBase>0\?cbVizDiv\(dayList\):''/], ['gain', /viz:costReal>0\?cbVizSeg\(/], ['ytd', /viz:ytd\?cbVizLine\(ytd\.line,\{ref:ytd\.spLine,zero:true,area:false\}\):''/], ['div', /viz:divCal\?cbVizCols\(divCal\.monthAmt,\{color:'var\(--div-bar\)',hi:\[new Date\(\)\.getMonth\(\)\]\}\):''/], ['risk', /viz:cbVizMeter\(risk\.score,100,/]])
+  for (const [key, re] of [['nw', /viz:t30\?cbVizLine\(t30\.pts\.map\(p=>p\.v\)\):''/], ['day', /viz:dayBase>0\?cbVizDiv\(dayList\):''/], ['gain', /viz:costReal>0\?cbVizSeg\(/], ['ytd', /viz:ytd\?cbVizLine\(ytd\.line,\{ref:ytd\.spLine,zero:true,area:false\}\):''/], ['div', /viz:divCal\?cbVizCols\(divCal\.monthAmt,\{color:'var\(--div-bar\)',hi:\[new Date\(\)\.getMonth\(\)\]\}\):''/], ['risk', /viz:risk\.empty\?'':cbVizMeter\(risk\.score,100,/]])
     assert.match(homeKpi(key), re, '홈 지표 ' + key)
   assert.match(cobalt, /cbBarCell\(`\$\{nw>0\?\(r\.val\/nw\*100\)\.toFixed\(1\):'0\.0'\}%`,wMax>0\?r\.val\/wMax:0,wColor\(r\)\)/, '홈 보유 상위 비중 막대 = 자산군 색')
   assert.match(cobalt, /el\.innerHTML = kpis\+chart\+alloc\+top\+side;\n  cbTrendFit\(\);\n  cbTopFit\(\);/, '표가 카드보다 넓으면 막대만 접는다 · 추이 그림은 칸 실제 폭으로 다시 그린다')

@@ -879,9 +879,13 @@ function cbRisk(ownerFilter){
   cards[cards.length-1].tip = '레버리지·인버스 ETF의 현재 평가액 합계를 선택한 소유주의 투자자산으로 나눈 비중입니다. 5% 초과는 주의, 10% 초과는 경고로 표시합니다.';
   const company=cards.find(c=>c.title.includes('단일 종목'));
   if(provisional&&company){company.msg='일부 ETF 구성비가 미확인·지연 상태입니다. 확인된 직접·간접 노출만 반영한 잠정 수치입니다.';if(company.lvl===0)company.status='확인 필요';}
+  // 보유 자산이 없으면 점수를 내지 않는다 — 예전엔 현금 0%·자산군 0개가 경고 둘(−40)이 되어 '60점'을 지어냈다(2026-12-12 점검).
+  // 항목은 모두 판정 보류(lvl 0 + '확인 필요' → cbRiskVerdict 가 보류), 게이지 없음.
+  const empty = !rows.some(r=>r.val>0);
+  if(empty) cards.forEach(c=>{ c.lvl=0; c.status='확인 필요'; c.color='var(--lab)'; c.valFmt='—'; c.fill=0; c.meter=null; c.fxMix=null; c.msg='보유 자산이 없어 판정하지 않았습니다.'; });
   const score = Math.max(0, Math.min(100, 100 - cards.reduce((s,c)=>s+c.lvl*10,0)));
-  return { score, provisional, grade: provisional?'자료 확인 필요':score>=75?'안정적':score>=50?'주의 필요':'고위험',
-    color: score>=75?upC:score>=50?wnC:dnC,
+  return { score: empty?null:score, empty, provisional: empty?false:provisional, grade: empty?'자료 없음':provisional?'자료 확인 필요':score>=75?'안정적':score>=50?'주의 필요':'고위험',
+    color: empty?'var(--lab)':score>=75?upC:score>=50?wnC:dnC,
     warns: cards.filter(c=>c.lvl>0).length,
     vol, cryptoPct, fxPct, cashPct, leveragedInversePct,
     leveragedInverseCount: leveragedInverse.length,
@@ -1581,7 +1585,9 @@ function cbRenderDash(){
   const hist=window._netWorthHistory;
   const t30=cbInvestTrend(hist, ownerF, new Date(), 30);
   const ytd=cbHomeYtd(ownerF, todayKey);
-  const warnN=(risk.cards||[]).filter(c=>c.lvl===2).length, cautN=(risk.cards||[]).filter(c=>c.lvl===1).length;
+  // 경고·주의 수는 리스크 화면 '확인할 것'과 같은 셈(합친 항목·참고 진단 포함, cbRiskTally) — 예전엔 규칙 카드만 세어 두 화면 숫자가 달랐다(2026-12-12).
+  const riskTally=typeof cbRiskTally==='function'?cbRiskTally(ownerF,risk):null;
+  const warnN=riskTally?riskTally.bad:(risk.cards||[]).filter(c=>c.lvl===2).length, cautN=riskTally?riskTally.warn:(risk.cards||[]).filter(c=>c.lvl===1).length;
   const kpis=cbProKpis([
     // 칸마다 숫자 아래 작은 그림(2026-12-09 사용자 결정 '시각화 극한까지'): 30일 추이 · 종목별 오늘 등락 · 산 돈 | 번 돈 ·
     // 나 vs S&P 500(1월부터) · 달마다 받을 배당(이번 달 진하게) · 점수 눈금(50·75 = 주의·안정 경계). 자료 없는 칸은 그림 없음.
@@ -1592,7 +1598,8 @@ function cbRenderDash(){
       left:dayBase>0?`<b class="cb-num" style="${cbGainStyle(dayAbs,false)}">${cbPct(dayAbs/dayBase)}</b>`:'시세 연동 종목 없음',right:dayN?`오른 ${dayUp} · 내린 ${dayDn}`:''},
     {key:'gain',label:'평가손익',tip:'현재 평가액 − 매입금액. 현금과 취득가 미상 자산은 빼고 계산합니다(보유 목록과 같은 기준). 막대 = 산 돈(회색) | 번 돈.',value:cbSignDisp(gainAbs),tone:cbGainStyle(gainAbs,false),countUp:true,
       viz:costReal>0?cbVizSeg(gainAbs>=0?[{v:costReal,c:'var(--t3)',op:.32},{v:gainAbs,c:'var(--up)'}]:[{v:costReal+gainAbs,c:'var(--t3)',op:.32},{v:-gainAbs,c:'var(--dn)'}]):'',
-      left:`<b class="cb-num" style="${cbGainStyle(gainAbs,false)}">${cbPct(gainAbs/costTot)}</b>`,right:`매입 ${shortWon(costTot)}`},
+      // 산 돈이 0 이면 비율·'매입 ₩1'(분모 대신 쓰던 1)을 보이지 않는다(2026-12-12 빈 데이터 점검)
+      left:costReal>0?`<b class="cb-num" style="${cbGainStyle(gainAbs,false)}">${cbPct(gainAbs/costTot)}</b>`:'산 돈 없음',right:costReal>0?`매입 ${shortWon(costReal)}`:''},
     {key:'ytd',label:'올해 수익률',tip:"넣은 돈을 뺀 시간가중 수익률입니다(성과 화면과 같은 계산). 달마다 '값 변동 ÷ (월초 + 넣은 돈의 절반)'을 이어 곱했고, 월말 기록이 있는 달만 셉니다.",
       value:ytd?cbPct(ytd.cum):'—',tone:ytd?cbGainStyle(ytd.cum,false):'color:var(--lab)',countUp:!!ytd,go:"switchView('perf2')",
       viz:ytd?cbVizLine(ytd.line,{ref:ytd.spLine,zero:true,area:false}):'',
@@ -1601,10 +1608,10 @@ function cbRenderDash(){
     {key:'div',label:'12개월 배당',tip:'지금 보유를 1년 들고 있으면 받을 세전 배당 추정입니다(배당 화면과 같은 값). 수익률 = 배당 ÷ 현금 뺀 투자자산(배당 화면 \'지금 가격 대비\'). 막대 = 달마다 받을 배당.',value:divPending?'확인 중…':cbDisp(divAnnual),countUp:!divPending,go:"switchView('divm')",
       viz:divCal?cbVizCols(divCal.monthAmt,{color:'var(--div-bar)',hi:[new Date().getMonth()]}):'',
       left:divPending?'':`월 ${shortWon(divAnnual/12)}`,right:!divPending&&divBase>0?`수익률 ${(divAnnual/divBase*100).toFixed(2)}%`:''},
-    {key:'risk',label:'리스크 점수',tip:'기본 100점에서 경고 −20 · 주의 −10을 뺀 점수입니다(리스크 화면과 같은 값). 눈금은 50·75점(주의·안정 경계).',value:String(risk.score),unit:'/ 100',countUp:true,from:100,go:"switchView('risk2')",
-      tone:risk.provisional?'color:var(--lab)':`color:${risk.color||'var(--tx)'}`,
-      viz:cbVizMeter(risk.score,100,{color:risk.provisional?'var(--t3)':(risk.color||'var(--acc)'),marks:[50,75]}),
-      left:risk.provisional?'잠정 점수':`경고 ${warnN} · 주의 ${cautN}`,right:'보기 ›'},
+    {key:'risk',label:'리스크 점수',tip:'기본 100점에서 경고 −20 · 주의 −10을 뺀 점수입니다(리스크 화면과 같은 값). 눈금은 50·75점(주의·안정 경계).',value:String(risk.empty?'—':risk.score),unit:risk.empty?'':'/ 100',countUp:!risk.empty,from:100,go:"switchView('risk2')",
+      tone:risk.empty||risk.provisional?'color:var(--lab)':`color:${risk.color||'var(--tx)'}`,
+      viz:risk.empty?'':cbVizMeter(risk.score,100,{color:risk.provisional?'var(--t3)':(risk.color||'var(--acc)'),marks:[50,75]}),
+      left:risk.empty?'보유 자산 없음':risk.provisional?'잠정 점수':`경고 ${warnN} · 주의 ${cautN}`,right:'보기 ›'},
   ],'is-home');
   // 투자자산 추이 — 기간 버튼은 이 칸만 바꾼다(머리줄에 두지 않는다)
   const days=(CB_DASH_TF.find(x=>x[0]===_cdashTf)||[0,366])[1];
