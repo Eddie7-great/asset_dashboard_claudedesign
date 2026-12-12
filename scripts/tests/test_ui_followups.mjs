@@ -1024,7 +1024,7 @@ console.log('PASS: 2026-12-12 전체 다시 점검')
   assert.match(workspaceSource, /\.fin-tree\.is-acct \.fin-tree-row\.is-acc\{cursor:pointer\}/, '합친 줄도 누르면 종목이 펼쳐진다')
   // 좁은 창 잘림
   assert.match(workspaceSource, /@media\(min-width:769px\) and \(max-width:900px\)\{\.mtl-tr\{grid-template-columns:minmax\(80px,1\.2fr\) 50px 50px 52px 58px minmax\(92px,1fr\) 80px;gap:6px\}\}/, "매크로 비중 표는 769~900px 에서도 '넣을 돈' 칸이 패널 안")
-  assert.match(workspaceSource, /\.chs-recent\{[^}]*min-width:min\(100%,150px\)/, "차트 공부 '최근' 칩은 칩 하나 폭이 안 남으면 다음 줄로(8px 로 눌려 안 보였다)")
+  assert.doesNotMatch(cobaltSource + workspaceSource, /chs-recent|_chsRecent|chsRemember|CHS_RECENT_MAX/, "차트 공부 '최근' 종목 칩은 없앴다(사용자 결정 2026-12-12 — 좁은 창에서 제 줄로 내려가 여백만 만들었다)")
   assert.match(workspaceSource, /\.cal-sum-card>small,\.etf-kpi>small\{white-space:normal;text-overflow:clip;word-break:keep-all\}/, '일정 요약·ETF 지표 아랫줄은 말줄임 대신 줄바꿈')
   const risk = fs.readFileSync(new URL('../../pages/risk.js', import.meta.url), 'utf8')
   assert.match(risk, /<div class="cb-risk-row-desc"><span data-overflow-tip="\$\{cbEsc\(desc\)\}">/, '리스크 설명이 두 줄에서 잘리면 말풍선으로 전체를 본다')

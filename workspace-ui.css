@@ -2415,14 +2415,7 @@ body{font-variant-numeric:tabular-nums}
 .chs-cmp{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:var(--fs-body);color:var(--tx);cursor:pointer;white-space:nowrap}
 .chs-search .trd-chip{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chs-form input{flex:1;min-width:0;height:var(--btn-h)}
-/* 최근 조회는 검색·비교와 같은 줄, 오른쪽 끝에 붙여 비교 체크와 띄운다(2026-11-26 사용자 요청) — 남는 폭만 쓰고, 모자라면 칩이 줄어들며 이름 끝을 줄인다 */
-.chs-recent{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1 1 0;min-width:min(100%,150px);margin-left:24px;flex-wrap:nowrap;overflow:hidden;font-size:var(--fs-cap);color:var(--lab)}
-.chs-recent>.trd-chip{flex:0 1 auto;min-width:56px}
-.chs-recent>span{margin-right:2px;flex:none}
-/* 좁은 폭(휴대폰·좁은 창)은 '최근'을 연습 줄 아래 제 줄로 — 한 줄에 끼우면 '최근' 글자와 종목 이름이 잘렸다(2026-12-10) */
-@media(max-width:768px){.chs-recent{flex:1 1 100%;margin-left:0;justify-content:flex-start;flex-wrap:wrap;overflow:visible}.chs-recent>.trd-chip{min-width:0}}
 .chs-search .trd-chip{height:var(--btn-h)}
-.chs-search .trd-chip.is-on{border-color:var(--acc);color:var(--acc-tx)}
 .chs-search .chs-err{flex-basis:100%;margin:0}
 .chs-mine{margin-left:8px;padding:1px 7px;border-radius:20px;border:1px solid var(--bd2);font-size:var(--fs-cap);font-weight:700;color:var(--lab)}
 /* 차트 공부 — 지켜보는 종목(관심 종목·내 보유 점검표, 2026-12-05 사용자 결정) */
