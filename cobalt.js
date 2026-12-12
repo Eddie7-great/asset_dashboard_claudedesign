@@ -1504,7 +1504,8 @@ function cbDashTrendSvg(pts, fitW){
   const vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs);
   const span=(mx-mn)||Math.max(Math.abs(mx)*0.02,10000);
   const step=cbNiceStep(span*1.25/4);
-  const lo=Math.floor((mn-span*0.1)/step)*step, hi=Math.ceil((mx+span*0.1)/step)*step;
+  // 투자자산은 음수가 없다 — 기록이 크게 뛴 기간(처음 한꺼번에 등록한 날 등)엔 아래 여백이 0 밑으로 내려가 '−50억' 눈금이 생겼다(2026-12-13)
+  const lo=Math.max(mn>=0?0:-Infinity,Math.floor((mn-span*0.1)/step)*step), hi=Math.ceil((mx+span*0.1)/step)*step;
   const ticks=cbAxisTicks(lo,hi,step), pl=cbAmtAxisPad(ticks,CB_LINE_PAD.l);
   const X=k=>pl+(pts.length>1?k/(pts.length-1):0)*(W-pl-pr), Y=v=>pt+(hi-v)/((hi-lo)||1)*(H-pt-pb);
   const line=pts.map((p,k)=>(k?'L':'M')+X(k).toFixed(1)+','+Y(p.v).toFixed(1)).join('');

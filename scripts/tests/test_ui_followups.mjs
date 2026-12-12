@@ -993,6 +993,7 @@ for (const v of ['totalDue', 'genDue', 'isaDue']) assert.match(cobaltSource, new
   // 홈 투자자산 추이: 넣은 뒤 칸 폭을 재서 다르면 그 그림만 다시 그린다
   assert.match(cobaltSource, /function cbDashTrendSvg\(pts, fitW\)\{[\s\S]*?const W=fitW>0\?Math\.round\(fitW\):/, '추이 그림 폭 = 잰 칸 폭')
   assert.match(cobaltSource, /const H=narrow\?200:Math\.round\(236\*W\/820\)/, 'PC 높이는 예전 비율 — 카드 높이 그대로')
+  assert.match(cobaltSource, /function cbDashTrendSvg\(pts, fitW\)\{[\s\S]*?const lo=Math\.max\(mn>=0\?0:-Infinity,Math\.floor\(\(mn-span\*0\.1\)\/step\)\*step\)/, "투자자산 추이 눈금은 0 밑으로 내려가지 않는다('−50억')")
   assert.match(workspaceSource, /\.pro-attr-sum\{align-self:stretch;[^}]*border-top:1px solid var\(--bd2\)[^}]*\}\n\.pro-attr-sum~\.pro-attr-sum\{margin-left:-12px;padding-left:12px\}/, '손익 기여 합계 윗선은 세 칸이 한 줄(칸 사이 틈까지)')
   assert.match(cobaltSource, /if \(!\(d && d\.success\)\) throw new Error\('시세 서버가 답하지 않았습니다'\)/, "서버 실패를 '봉 개수 부족'으로 보이지 않는다")
   assert.doesNotMatch(cobaltSource, /<small>최신 조회 미확인 · 화면 가격은 이전 값일 수 있습니다\.<\/small>/, '시세 못 받은 종목마다 같은 문장을 되풀이하지 않는다')
