@@ -26,6 +26,8 @@ button.etf-owner-exposure:hover .etf-owner-toggle{color:var(--acc-tx)}
 .etf-exp-pop-sub{margin-top:12px;font-size:var(--fs-cap);font-weight:700;color:var(--mut)}
 .etf-exp-pop-foot{margin-top:8px;padding-top:8px;border-top:1px solid var(--bd);font-size:var(--fs-cap);color:var(--dim)}
 .etf-exposure-grid{align-items:stretch}
+/* 비중 아래 설명은 늘 다음 줄 — 숫자가 짧은 카드('0.00%')만 설명이 옆에 붙어 아래 막대·직접/간접 줄이 옆 카드보다 26px 위에 섰다(2026-12-13 카드 높이 점검) */
+.etf-exposure-total>span{flex-basis:100%}
 
 
 /* 보유 ETF 머리(2026-11-25 사용자 요청 — 한 카드에 선택·금액·수량·상태·종목 수가 한 줄로 섞여 있었다):

@@ -268,6 +268,36 @@ function scanPage() {
     const f = parseFloat(cs.fontSize)
     if (f < 11.5) out.push({ kind: '12px 미만', el: label(el), fs: f })
   }
+  // 나란히 놓인 카드의 큰 숫자가 같은 높이에 있는가(2026-12-13 Eddie '카드 숫자 높이 들쭉날쭉') — 한 줄에 놓인 형제 카드(위 끝이 같은 것)마다
+  // 가장 큰 숫자 글자를 찾아, 글자 크기가 같은 카드끼리 위 끝이 3px 넘게 다르면 센다. 세부 줄은 카드마다 첫 숫자 줄끼리 같은 방식으로 본다.
+  // 대표 값은 숫자가 아니어도 센다('고정비 등록 필요'·'미확인' 같은 큰 글자) — 세부 줄은 아래에서 숫자만 고른다
+  const numLeaf = el => [...el.querySelectorAll('*')].filter(x => vis(x) && !x.closest('svg') && [...x.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && (numeric(x) || parseFloat(getComputedStyle(x).fontSize) >= 17))
+  const rowsOf = new Map()
+  for (const parent of [view, ...view.querySelectorAll('*')]) {
+    if (parent.closest && parent.closest('svg')) continue
+    const kids = [...parent.children].filter(k => vis(k) && k.getBoundingClientRect().width > 80)
+    if (kids.length < 2) continue
+    const byTop = new Map()
+    kids.forEach(k => { const t = Math.round(k.getBoundingClientRect().top / 3); if (!byTop.has(t)) byTop.set(t, []); byTop.get(t).push(k) })
+    for (const grp of byTop.values()) if (grp.length >= 2 && grp.every(k => k.getBoundingClientRect().height > 40)) rowsOf.set(grp[0], grp)
+  }
+  for (const grp of rowsOf.values()) {
+    const heroes = grp.map(k => { const ls = numLeaf(k); if (!ls.length) return null; const fs = Math.max(...ls.map(x => parseFloat(getComputedStyle(x).fontSize))); if (fs < 17) return null; const h = ls.find(x => parseFloat(getComputedStyle(x).fontSize) === fs); return { k, h, fs, top: h.getBoundingClientRect().top, rest: ls.filter(x => numeric(x) && parseFloat(getComputedStyle(x).fontSize) < fs && x.getBoundingClientRect().top > h.getBoundingClientRect().bottom - 1) } })
+    const same = heroes.filter(Boolean)
+    if (same.length < 2 || same.some(x => Math.abs(x.fs - same[0].fs) > 0.5)) continue
+    const tops = same.map(x => x.top), d = Math.max(...tops) - Math.min(...tops)
+    if (d > 3) out.push({ kind: '카드 숫자 높이 어긋남', el: same.map(x => label(x.h).replace(/^\S+ /, '')).join(' / ') + ' @' + label(same[0].k.parentElement).split(' ')[0], over: Math.round(d) })
+    const firsts = same.map(x => x.rest[0]).filter(Boolean)
+    // 같은 종류(태그·클래스)의 줄끼리만 — 각주와 작은 그림의 눈금 글자처럼 다른 것을 비교하지 않는다
+    const kind = f => f.tagName + '.' + f.className
+    if (firsts.length === same.length && firsts.every(f => kind(f) === kind(firsts[0]) && Math.abs(parseFloat(getComputedStyle(f).fontSize) - parseFloat(getComputedStyle(firsts[0]).fontSize)) < 0.5)) {
+      // 위 끝이나 아래 끝 중 하나라도 맞으면 맞춘 것 — 바닥에 붙인 각주가 한 장만 두 줄로 접힌 것은 어긋남이 아니다
+      const ft = firsts.map(f => f.getBoundingClientRect().top), fb = firsts.map(f => f.getBoundingClientRect().bottom)
+      // 세부 줄은 6px 까지 봐준다 — 아래에 붙인 각주 한 장이 두 줄로 접히면 줄 높이 차이로 4~5px 생긴다(배당 휴대폰). 실제 어긋남은 18~26px 였다
+      const fd = Math.min(Math.max(...ft) - Math.min(...ft), Math.max(...fb) - Math.min(...fb))
+      if (fd > 6) out.push({ kind: '세부 줄 높이 어긋남', el: firsts.map(f => label(f).replace(/^\S+ /, '')).join(' / ') + ' @' + label(same[0].k.parentElement).split(' ')[0], over: Math.round(fd) })
+    }
+  }
   if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push({ kind: '문서 가로 스크롤', sw: document.documentElement.scrollWidth })
   const txt = view.innerText || ''
   for (const bad of ['NaN', 'undefined', 'Infinity', '[object', 'null원']) if (txt.includes(bad)) out.push({ kind: '이상한 글자', el: txt.slice(Math.max(0, txt.indexOf(bad) - 30), txt.indexOf(bad) + 20).replace(/\s+/g, ' ') })

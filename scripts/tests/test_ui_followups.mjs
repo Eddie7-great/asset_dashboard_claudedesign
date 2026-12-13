@@ -277,7 +277,7 @@ assert.equal(taxAxisContext.cbAmtAxisLab(110_000_000, 10_000_000), '1.1억', '1,
 assert.equal(taxAxisContext.cbAmtAxisLab(200_000_000, 5_000_000), '2억', '딱 떨어지는 억은 그대로')
 assert.doesNotMatch(financeSource + extractFunction(cobaltSource, 'cbGiftChildChartSvg') + extractFunction(cobaltSource, 'cbGiftSpouseChartSvg') + simulatorSource, /cbTaxAxisLab/, '금액 그래프는 손익용 눈금 함수(cbTaxAxisLab)를 빌려 쓰지 않음')
 assert.match(cobaltSource, /const lastV=cum\[maxM\]\.fgnProfit, lx=xR\(maxM\)[\s\S]*class="cb-tax-end-label"/, '마지막 등록 월 끝점에 누적 금액 표시')
-assert.match(cobaltSource, /title:'해외 기본공제', sub:'사용률 · 손실 상계 여력'[\s\S]*heroLab:'공제 사용률'[\s\S]*bar:deductionUsePct[\s\S]*rows:\[\[dedNotes\.tip\?`<span data-tip="[^"]*">남은 공제<\/span>`:'남은 공제', cbKrw\(deductionRoom\)\]/, '양도소득세 상단: 기본공제 사용률과 손실 상계 여력을 한 카드로(2026-11-25) — 사람별 남은 공제는 말풍선(2026-12-10)')
+assert.match(cobaltSource, /title:'해외 기본공제', sub:'사용률 · 손실 상계 여력'[\s\S]*heroLab:'공제 사용률'[\s\S]*bar:deductionUsePct[\s\S]*rows:\[\[\(dedNotes\.tip\|\|lossRoomTip\)\?`<span data-tip="[\s\S]*?">남은 공제<\/span>`:'남은 공제', cbKrw\(deductionRoom\)\]/, '양도소득세 상단: 기본공제 사용률과 손실 상계 여력을 한 카드로(2026-11-25) — 사람별 남은 공제는 말풍선(2026-12-10)')
 assert.match(cobaltSource, /class="cb-tax-hv-row">[\s\S]*?style="color:var\(--dn\)">−\$\{cbKrw\(x\.lossAbs\)\}/, '손실 상계 후보의 평가손실은 하락 색상')
 assert.match(styleSource, /\.cb-dividend-tip\{width:max-content;max-width:min\(760px,calc\(100vw - 24px\)\)\}/, '배당 월별 툴팁 폭은 종목명 길이를 따른다(고정 최소 폭 없음)')
 assert.match(styleSource, /\.cb-div-tip-name,\.cb-div-tip-ticker,\.cb-div-tip-row b\{white-space:nowrap\}/, '배당 툴팁 종목명·티커 줄바꿈 방지')
@@ -1091,3 +1091,40 @@ console.log('PASS: 2026-12-12 깊은 점검')
   for (const f of ['fixture-empty.mjs', 'fixture-big.mjs']) assert.ok(fs.existsSync(new URL(`../screen-review/${f}`, import.meta.url)), f)
 }
 console.log('PASS: 2026-12-13 계산 점검')
+
+// 2026-12-13 Eddie '카드 숫자 높이 들쭉날쭉 · 세금은 계산 잘 맞춰'
+// ① 같은 줄 세금 카드는 머리·대표 숫자·세부 줄·각주를 격자의 같은 줄에(subgrid) — 보조 글이 접힌 카드만 숫자가 20px 내려갔다
+// ② '남은 공제' = 한도 − 쓴 공제(손실 본 사람의 손실은 공제가 아니다) — 사용률 막대·사람별 말풍선과 같은 값
+// ③ 음수 금액은 '−'(U+2212) 한 글자 — 같은 카드에 '-₩' 와 '−₩' 가 섞였다
+{
+  const tax = fs.readFileSync(new URL('../../pages/tax.js', import.meta.url), 'utf8')
+  const ctx = { Math, Number, String, Array, Map, _taxRuleValue: (k, d) => d }
+  vm.createContext(ctx)
+  vm.runInContext(['cbTaxAcctOf', 'cbTaxSummary'].map(n => extractFunction(tax, n)).join('\n') + "\nvar CB_TAX_ACCTS=['일반','연금저축','ISA'], CB_TAX_FGN_DED=2500000, CB_TAX_ISA_DED=2000000;", ctx)
+  const f = (owner, amt) => ({ owner, amt, month: '2026-03', category: 'foreign', account: '일반' })
+  const s = ctx.cbTaxSummary([f('본인', 5500000), f('아내', 1000000), f('아버지', -700000)], null, [], '2026-12')
+  assert.equal(s.deductionUsed, 3500000)
+  assert.equal(s.deductionRoom, 4000000, '남은 공제 = 3명 × 250만 − 쓴 공제 350만 (예전 470만: 아버지 손실 70만을 공제로 더했다)')
+  assert.equal(s.deductionRoom + s.deductionUsed, s.deductionGroups * s.foreignDeduction, '쓴 공제 + 남은 공제 = 한도 합 — 사용률 막대와 같은 셈')
+  assert.equal(s.lossRoom, 700000, '손실 본 만큼 더 실현해도 세금 없음 — 말풍선에 따로')
+  assert.equal(s.genDue, 660000, '본인 (550만 − 250만) × 22%')
+  assert.match(tax, /lossRoomTip = taxSummary\.lossRoom>0/, '손실 여유는 남은 공제 말풍선에')
+  // 음수 기호
+  const k = { Math }; vm.createContext(k); vm.runInContext(extractFunction(cobaltSource, 'cbKrw'), k)
+  assert.equal(k.cbKrw(-300000), '−₩300,000'); assert.equal(k.cbKrw(-0.3), '₩0', '반올림해서 0 이면 부호 없음'); assert.equal(k.cbKrw(1234), '₩1,234')
+  // 카드 높이 — subgrid 는 카드에, 재는 곳(container)은 머리 칸에(카드에 주면 레이아웃 격리로 subgrid 가 풀린다)
+  assert.match(workspaceSource, /@supports \(grid-template-rows:subgrid\)\{\n  #cb-tax2>\.cb-tax-summary-grid>\.cb-tax-summary-card\{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0\}/)
+  assert.match(workspaceSource, /\.cb-tax-summary-card>\.cb-tax-card-note\{grid-row:4;align-self:end/)
+  assert.match(workspaceSource, /\.cb-tax-summary-card>\.cb-tax-card-head\{container-type:inline-size\}/)
+  assert.doesNotMatch(workspaceSource, /\.cb-tax-summary-card\{container-type/, '카드 자체에 container-type 금지')
+  // 화면 점검 도구가 같은 줄 카드 숫자 높이를 잰다
+  const review = fs.readFileSync(new URL('../screen-review/review.mjs', import.meta.url), 'utf8')
+  assert.match(review, /카드 숫자 높이 어긋남/); assert.match(review, /세부 줄 높이 어긋남/)
+  // 같은 검사로 찾은 세 곳 — 투자 계획 지표 줄(769~1179px 두 칸), ETF 소유주 노출 설명 다음 줄, 계좌별 큰 금액 한 줄
+  assert.match(workspaceSource, /@media\(min-width:769px\) and \(max-width:1179px\)\{\.fin-goal-kpis\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\.fin-goal-kpis>\.pro-kpi:nth-child\(3\)\{grid-column:1\/-1/)
+  const etfCss = fs.readFileSync(new URL('../../etf-explorer.css', import.meta.url), 'utf8')
+  assert.match(etfCss, /\.etf-exposure-total>span\{flex-basis:100%\}/)
+  assert.match(workspaceSource, /\.acct-kind-value\{[^}]*font-size:min\(var\(--fs-title\),12\.5cqi\);[^}]*white-space:nowrap\}/)
+  assert.doesNotMatch(workspaceSource, /\.acct-kind-value\{[^}]*overflow-wrap:anywhere/, '숫자 중간 줄바꿈 금지')
+}
+console.log('PASS: 2026-12-13 카드 높이·남은 공제')

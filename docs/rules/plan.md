@@ -30,7 +30,7 @@ CLAUDE.md 의 '꼭 지킬 공통 규칙'과 함께 본다. 규칙을 바꾸면 �
 - `test_dca_edit.mjs`·`test_dca_upcoming.mjs`·`test_fixed_cost_dca.mjs`·`test_holdings_dashboard_ui.mjs`.
 - **`dcaLastExec` 는 정규화에서 버린다**(다시 읽거나 쓰지 않는다).
 - **시뮬레이터**는 메모리 전용(저장·체결 없음): 외부 자금, 가격·환율 고정, 0%, 수수료·세금·배당·매수 단위 제외. 0 이상 유한 입력·비중 100% 검사, 원 단위 배분 합 = 예산. 입력·포커스 유지. 두 탭(`.sim-view-tabs`) 오른쪽 정렬.
-- **목표 화면 아래 '연결 투자자산·월 적립식·현금 안전판'은 지표 한 줄(`finGoalContext` → `cbProKpis(…,'fin-goal-kpis')`, 셋째 칸 1.4배 폭, 목표 개월 입력은 그 칸 오른쪽 위 — 사용자 결정 2026-12-06 카드 압축).**
+- **목표 화면 아래 '연결 투자자산·월 적립식·현금 안전판'은 지표 한 줄(`finGoalContext` → `cbProKpis(…,'fin-goal-kpis')`, 셋째 칸 1.4배 폭, 목표 개월 입력은 그 칸 오른쪽 위 — 사용자 결정 2026-12-06 카드 압축).** 769~1179px 는 두 칸 + 셋째 칸 한 줄 전체(2026-12-13 — 세 칸이면 셋째 칸 이름이 입력에 밀려 한 글자씩 세로로·두 줄로 접혀 숫자가 18~108px 내려갔다, 1180px 부터 한 줄).
 - **투자 시뮬레이터는 합쳤다(사용자 결정 2026-12-05)** — 메뉴에서 빼고(`sim2` → `rebal2`), '추가 투자 배분'은 매크로 제안 표의 '넣을 돈' 칸(입력 줄 이름 '팔지 않고 앞으로 넣을 돈', 2026-12-11 '새 돈으로만 맞추면'에서 이름만 바꿈 · `finNewMoneyBarHtml`·`finNewMoneyInput`·`finNewMoneyUpdate` — 월 ○만원 × ○개월, 제안 비중으로 `simCalculate(...,'gap')`, '제안과의 차이 X%p → Y%p', 메모리 `_finNewMoney`; 휴대폰은 숨김), 은퇴 자금 예상은 목표 화면 맨 아래 접힌 카드 `finRetireHtml`(`<details class="fin-retire">`, `_finRetOpen`, `retHtml` 그대로, 처음 값은 가구 전체 — `retOwner()` 가 '전체'(목표 화면에 소유주 탭이 없다)). 입력 중 시세 갱신은 그 칸만 다시 계산(`cbRerender`).
 - **은퇴 자금 예상**(`retCalculate`) — 저장 없음, 명목 − 물가 = 실질 수익률로 오늘 돈 가치. 은퇴 시점 자산·월 인출 가능액·±2%p 비교, 제외 문구·'예측이 아니다'. 시세 갱신 때 `cbRerender` 가 `simUpdate();retUpdate();`. `test_retire_sim.mjs`.
 - **과거 성과 백테스트는 없앴다(사용자 결정)** — `backtest.js`·`.bt-*` 를 다시 넣지 않는다.
