@@ -31,6 +31,8 @@
       --fw-regular:500;--fw-strong:700;--fw-heavy:800;
       --font-ui:'Manrope','Noto Sans KR',sans-serif;--font-num:var(--font-ui);
       --r-sm:4px;--r-md:8px;--r-lg:12px;--bar-h:6px;--bar-h-lg:12px;--btn-h:36px;
+      /* 유리관(채움 막대, 2026-12-13 물 움직임) — 관 높이와 물 위쪽 옅은 빛 띠 */
+      --tube-h:16px;--liq-sheen:rgba(255,255,255,.32);
       /* 화면 틀 — 사이드바 칸 폭·바깥 여백. 좁은 PC 폭에서 줄이고(아래 '반응형'), 사이드바 안 내용 폭·접기 손잡이·빠른 찾기 창 위치가 이 값을 따른다 */
       --side-col:210px;--layout-pad:15px;
       /* 소유주·기간 탭 같은 세그먼트 컨트롤 — 회색 바탕 + 선택 항목 흰 바탕 */
@@ -192,13 +194,15 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       --side-inner:rgba(255,255,255,.05);--side-line:rgba(255,255,255,.08);
       --seg-bg:rgba(255,255,255,.06);--seg-on:rgba(255,255,255,.16);
       --kpi-hi-bg:#2a251c;--kpi-hi-tx:#ffffff;--kpi-hi-mut:#d6ccb8;
-      --login-mark-bar:var(--acc)
+      --login-mark-bar:var(--acc);
+      --liq-sheen:rgba(255,255,255,.14)
     }
     /* ── 디자인 토큰 별칭 — 시안(.dc.html) 마크업을 그대로 이식하기 위한 매핑 ──
        주의: 테마 토큰이 body[data-theme]에 정의되므로, var() 참조 별칭은 body에도
        선언해야 테마별 값으로 재계산된다 (:root에서만 선언하면 라이트 값으로 고정됨) */
     :root, body {
       --tx:var(--t1);--mut:var(--t2);--lab:var(--t3);--dim:var(--t3);
+      --tube-bg:color-mix(in srgb,var(--tx) 5%,transparent);
       --bd:var(--border-light);--bd2:var(--border-dark);
       --inner:var(--inner-bg);--panel:var(--glass);--panelSolid:var(--modal-bg);
       --accSoft:var(--acc-soft);--accSoft2:var(--acc-soft2);--hover:var(--hover-bg);

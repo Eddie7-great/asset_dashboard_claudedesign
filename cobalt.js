@@ -1820,6 +1820,7 @@ function cbMarkEntering(id){
   document.body.classList.remove('cb-page-entering');
   const v=document.getElementById('view-'+id); if(!v) return;
   void v.offsetWidth; v.classList.add('is-entering'); document.body.classList.add('cb-page-entering');
+  if (typeof liqEnter==='function') liqEnter(v);   // 막대·면·생키가 물처럼 차오른다(사용자 결정 2026-12-13, pages/liquid.js)
   clearTimeout(_cbEnterTimer); _cbEnterTimer=setTimeout(()=>{v.classList.remove('is-entering');document.body.classList.remove('cb-page-entering');},CB_ENTER_MS);
 }
 // 숫자 카드의 큰 숫자를 0 에서 최종값까지 올린다(들어갈 때만). 통화 기호와 숫자는 같은 텍스트 노드에
@@ -2115,7 +2116,12 @@ function cbSegPos(el, host){
   const r = el.getBoundingClientRect(), h = host.getBoundingClientRect();
   return { x: r.left - h.left - host.clientLeft + host.scrollLeft, y: r.top - h.top - host.clientTop + host.scrollTop, w: r.width, h: r.height };
 }
-function cbSegPlace(ind, p){ ind.style.transform = `translate(${p.x}px,${p.y}px)`; ind.style.width = p.w + 'px'; ind.style.height = p.h + 'px'; ind._p = p; }
+// 누른 묶음(.is-moving)은 물방울처럼 옮긴다(사용자 결정 2026-12-13, pages/liquid.js liqSegMove 0.42초) — 못 하면(움직임 줄이기 등) 바로 놓고 CSS 가 미끄러뜨린다
+function cbSegPlace(ind, p){
+  if (ind.classList.contains('is-moving') && typeof liqSegMove === 'function' && liqSegMove(ind, ind._p, p)) return;
+  if (ind._lqJob && typeof liqStop === 'function') liqStop(ind._lqJob);   // 물방울이 가는 중에 누르지 않은 변화(창 폭 등)가 오면 멈추고 바로 놓는다
+  ind.style.transform = `translate(${p.x}px,${p.y}px)`; ind.style.width = p.w + 'px'; ind.style.height = p.h + 'px'; ind._p = p;
+}
 // 1단계(자리를 재지 않는다): 선택 버튼이 있는 묶음에 .seg-slide — 선택 버튼 자신의 바탕을 그리기 전에 붙여 판이 두 겹으로 보이지 않게
 function cbSegMark(){
   document.querySelectorAll(CB_SEG_SEL).forEach(host => { if (cbSegOn(host) && !host.classList.contains('seg-slide')) host.classList.add('seg-slide'); });

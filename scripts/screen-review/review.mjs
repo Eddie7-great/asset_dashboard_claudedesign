@@ -98,6 +98,8 @@ async function openApp(browser, repo, width) {
   await p.press('#login-pw', 'Enter')
   await p.waitForTimeout(4000)
   await p.addStyleTag({ content: '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition:none!important}' })
+  // 물 움직임(pages/liquid.js)은 JS 라 위 CSS 로 멈추지 않는다 — 움직임 줄이기로 열어 처음부터 끝 모양으로 찍는다
+  await p.emulateMedia({ reducedMotion: 'reduce' })
   return { p, errors }
 }
 

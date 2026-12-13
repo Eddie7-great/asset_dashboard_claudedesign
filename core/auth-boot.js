@@ -58,6 +58,7 @@ function bootStart(){
   sp.hidden=false; sp.classList.remove('is-leaving');
   document.querySelector('.layout')?.setAttribute('inert','');   // 덮는 동안 가려진 메뉴에 포커스가 가지 않게
   _bootPaint();
+  if(typeof liqBootStart==='function') liqBootStart();   // 막대 셋을 유리관 속 물로(사용자 결정 2026-12-13, pages/liquid.js — 움직임 줄이기면 원래 막대)
   _boot.safety=setTimeout(bootFinish,BOOT_SAFETY_MS);
 }
 function _bootPaint(){
