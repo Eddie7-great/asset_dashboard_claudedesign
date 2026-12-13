@@ -18,7 +18,7 @@ vm.runInContext(rulesSource, context)
 const manifest = context.ASSET_TAX_RULES
 
 assert.equal(manifest.schemaVersion, 1, '규칙 스키마 버전')
-assert.equal(manifest.manifestVersion, 'kr-tax-gift-2026.8', '현재 규칙 버전')
+assert.equal(manifest.manifestVersion, 'kr-tax-gift-2027.1', '현재 규칙 버전')
 assert.equal(Object.isFrozen(manifest), true, '런타임에서 규칙 매니페스트 변경 금지')
 assert.equal(Object.isFrozen(manifest.periods[2].values.gift), true, '중첩 규칙 값도 변경 금지')
 
@@ -38,10 +38,21 @@ assert.equal(context.assetTaxRuleValue('dividend.highDividendSeparateTaxActive',
 assert.equal(context.assetTaxRuleValue('dividend.highDividendSeparateTaxActive', null, 2024), false, '2024 고배당 특례 미적용')
 assert.match(context.assetTaxRuleValue('gift.otherRelativeScope', '', 2025), /2025-03-14 전[\s\S]*이후/, '2025년 중 친족 범위 변경 기록')
 
-assert.equal(context.assetTaxRuleStatus(2026, new Date('2026-10-01T00:00:00+09:00')).state, 'verified', '검토기한 전 공식 근거 확인 상태')
-assert.equal(context.assetTaxRuleStatus(2026, new Date('2026-12-31T00:00:00+09:00')).state, 'stale', '검토기한 초과 시 확인 필요')
+assert.equal(context.assetTaxRuleStatus(2026, new Date('2026-10-01T00:00:00+09:00')).state, 'verified', '그해 안에는 보관본이어도 공식 근거 확인 상태')
+assert.equal(context.assetTaxRuleStatus(2026, new Date('2026-12-31T00:00:00+09:00')).state, 'verified', '다음 해 규칙을 미리 넣어도 12-31 까지는 과거 연도가 아님')
+assert.equal(context.assetTaxRuleStatus(2026, new Date('2027-01-01T00:00:00+09:00')).state, 'historical', '해가 바뀌면 과거 연도 확인본')
 assert.equal(context.assetTaxRuleStatus(2025, new Date('2026-08-31T00:00:00+09:00')).state, 'historical', '과거 연도는 현재 규칙으로 오인하지 않음')
-assert.equal(context.assetTaxRuleStatus(2027, new Date('2027-01-01T00:00:00+09:00')).state, 'unsupported', '검증하지 않은 미래 연도 미지원')
+assert.equal(context.assetTaxRuleStatus(2027, new Date('2027-01-01T00:00:00+09:00')).state, 'verified', '2027 규칙 지원')
+assert.equal(context.assetTaxRuleStatus(2027, new Date('2027-01-13T00:00:00+09:00')).state, 'stale', '검토기한 초과 시 확인 필요')
+assert.equal(context.assetTaxRuleStatus(2028, new Date('2028-01-01T00:00:00+09:00')).state, 'unsupported', '검증하지 않은 미래 연도 미지원')
+
+// 2027 규칙(2026-12-13 법제처 시행예정 대조): 2026 과 같은 값, 2026 한시 특례(국내시장복귀계좌)만 빠진다.
+const r2027 = context.assetTaxRulesFor(2027)
+assert.equal(r2027.id, 'kr-tax-gift-2027.1', '2027년 규칙 선택')
+assert.equal(JSON.stringify(r2027.values), JSON.stringify(context.assetTaxRulesFor(2026).values), '2027 값은 2026 과 같다')
+assert.equal(r2027.sourceIds.includes('domestic-market-return-account'), false, '국내시장복귀계좌 특례는 2026-12-31 까지')
+assert.equal(context.assetTaxRuleValue('dependent.basicDeductionIncomeLimitKrw', null, 2027), 1_000_000, '부양가족 기준 300만원 상향은 공포 전이라 아직 100만원')
+assert.match(context.assetTaxRuleDisclosureHtml('capitalGains', 2027), /300만원[\s\S]*공포/, '공포 전 상향은 제외 항목에 밝힌다')
 
 const taxHtml = context.assetTaxRuleDisclosureHtml('capitalGains', 2026)
 assert.match(taxHtml, /2026년 적용[\s\S]*kr-tax-gift-2026\.8/, '적용 연도와 규칙 버전 표시')

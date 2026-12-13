@@ -82,7 +82,7 @@
     {
       id: 'securities-transaction-tax-2026',
       authority: '법제처 국가법령정보센터',
-      title: '증권거래세법 시행령 제5조 · 2026년 탄력세율',
+      title: '증권거래세법 시행령 제5조 · 탄력세율(2026년부터)',
       url: 'https://www.law.go.kr/LSW/lsInfoR.do?lsiSeq=280901&chrClsCd=010202&urlMode=lsInfoP&viewCls=lsInfoP&efYd=20260102&ancYnChk=0',
       expected: ['제5조(탄력세율)', '1만분의 5', '1만분의 20'],
     },
@@ -267,7 +267,7 @@
         assumptions: [
           '거주자의 일반적인 과세대상 국외주식은 소유주별·과세기간별 원화 실현손익을 통산한 뒤 주식 양도소득 기본공제 250만원과 개인지방소득세 포함 22%를 적용합니다.',
           '국내주식은 대주주가 아닌 개인의 장내 양도로 가정합니다.',
-          '부양가족(자녀1)은 연말정산 기본공제 대상 판정의 연간 소득금액 기준 100만원과 해외주식 실현이익(양도소득금액)을 비교해 보여 줍니다.',
+          `부양가족(자녀1)은 연말정산 기본공제 대상 판정의 연간 소득금액 기준 ${formatKrw(valuesForYear(year).dependent.basicDeductionIncomeLimitKrw)}과 해외주식 실현이익(양도소득금액)을 비교해 보여 줍니다.`,
           'ISA 입력값은 계좌 전체 손익을 알 수 없는 상태에서 일반형 비과세 200만원을 연간 입력 순소득에 적용한 참고치입니다.',
         ],
         exclusions: [
@@ -281,6 +281,7 @@
           'ISA에서는 직접 국외주식을 매수할 수 없으며, 화면의 ISA 손익은 계좌 내 적격 상품의 법정 손익통산을 단순화한 입력값입니다.',
           '국외상장 중소기업 등 특수세율과 외국납부세액공제는 반영하지 않습니다.',
           '부양가족 기본공제의 나이(직계비속 20세 이하)·생계 요건, 이자·배당 등 다른 소득과 총급여 500만원 이하 근로소득 예외는 판정하지 않습니다.',
+          ...(year >= 2027 ? ['국회가 2026-12-02 의결한 부양가족 소득금액 기준 상향(100만원 → 300만원)은 아직 공포되지 않아 반영하지 않았습니다. 공포된 법 원문을 대조한 뒤 반영합니다.'] : []),
           ...(year === 2026 ? ['2026년 국내시장복귀계좌 양도소득 특례는 계좌·보유일·재투자 요건을 확인할 수 없어 반영하지 않습니다.', '2026년 환율변동위험회피상품(환헤지) 투자액 5% 공제(조세특례제한법 제91조의27, 1인 500만원 한도)는 투자 여부를 알 수 없어 반영하지 않습니다.'] : []),
         ],
       },
@@ -320,13 +321,14 @@
     };
   }
 
+  // 2027 규칙 추가(2026-12-13): 2024·2025 는 옛 검토일 그대로, 2026·2027 은 이날 법제처 원문·시행예정 대조.
   function makePeriod(year, version, archived) {
     return {
       id: version,
       effectiveFrom: `${year}-01-01`,
       effectiveTo: `${year}-12-31`,
-      verifiedAt: '2026-11-30',
-      nextReviewAt: archived ? null : '2026-12-30',
+      verifiedAt: year >= 2026 ? '2026-12-13' : '2026-11-30',
+      nextReviewAt: archived ? null : '2027-01-12',
       archived: Boolean(archived),
       values: valuesForYear(year),
       disclosures: disclosuresForYear(year),
@@ -340,7 +342,7 @@
 
   const MANIFEST = {
     schemaVersion: 1,
-    manifestVersion: 'kr-tax-gift-2026.8',
+    manifestVersion: 'kr-tax-gift-2027.1',
     jurisdiction: '대한민국',
     timezone: 'Asia/Seoul',
     monitoring: {
@@ -352,7 +354,8 @@
     periods: [
       makePeriod(2024, 'kr-tax-gift-2024.1', true),
       makePeriod(2025, 'kr-tax-gift-2025.1', true),
-      makePeriod(2026, 'kr-tax-gift-2026.8', false),
+      makePeriod(2026, 'kr-tax-gift-2026.8', true),
+      makePeriod(2027, 'kr-tax-gift-2027.1', false),
     ],
   };
 
@@ -403,8 +406,13 @@
   function statusFor(when, referenceDate) {
     const period = rulesFor(when);
     if (!period) return { state: 'unsupported', label: '지원하지 않는 적용 연도', period: null };
-    if (period.archived) return { state: 'historical', label: '과거 연도 수치 확인본', period };
     const today = dateValue(referenceDate || new Date());
+    // 다음 해 규칙을 미리 넣으면 올해 규칙이 그해가 끝나기 전에 보관본이 된다 — 그해 안에는 아직 '과거 연도'가 아니다(2026-12-13).
+    if (period.archived) {
+      const end = dateValue(period.effectiveTo);
+      if (today && end && today.getTime() <= end.getTime()) return { state: 'verified', label: '공식 근거 확인됨', period };
+      return { state: 'historical', label: '과거 연도 수치 확인본', period };
+    }
     const due = dateValue(period.nextReviewAt);
     if (!today || !due || today.getTime() > due.getTime()) {
       return { state: 'stale', label: '공식 근거 재검토 필요', period };
