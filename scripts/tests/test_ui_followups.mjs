@@ -943,7 +943,7 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
   const html = ctx.reportYearCoverStats('2026', start, last, start, true, null, '2026-11-23')
   assert.match(html, /오늘 투자자산[\s\S]*₩1,500,000/)
   assert.match(html, /연초 대비[\s\S]*\+500000[\s\S]*수익률 아님/)
-  assert.match(html, /올해 배당[\s\S]*₩14,000[\s\S]*기록 \+ 남은 달 예상/)
+  assert.match(html, /2026년 배당 · 세후[\s\S]*₩14,000[\s\S]*기록 \+ 남은 달 예상/)
   assert.match(html, /실현손익[\s\S]*\+300000[\s\S]*2건/)
   const one = ctx.reportYearCoverStats('2026', last, last, null, false, null, '2026-11-23')
   assert.doesNotMatch(one, /대비/, '비교할 점이 없으면 대비 칸을 그리지 않는다')
