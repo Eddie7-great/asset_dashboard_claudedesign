@@ -226,6 +226,7 @@ function cbTaxSellRowHtml(harvestRows, sellHtml, scope){
 // 남은 공제(ownerDedRows.room — 자녀1 은 부양가족 소득 기준까지, cbTaxOwnerDeductionRows 가 이미 계산) 안에서 팔 수 있는 주수로 적는다.
 // 주당 이익은 매수 평균 환율(avgFx)이 있으면 그 환율로 원가를 재고, 없으면 오늘 환율(cbGainKRW 와 같은 값)이다.
 // 같은 사람의 후보끼리는 남은 공제를 나눠 쓰므로 줄마다 '이 종목만 판다면'의 최대치다(합치지 않는다).
+// 소유주는 사람 줄(이름 · 남은 공제)이 머리라 종목 줄마다 다시 적지 않는다(같은 이름 두 번 — 2026-12-13 병합 전 점검).
 function cbTaxGainUnitKRW(i){
   const qty=Number(i&&i.qty)||0; if(!(qty>0)) return 0;
   const rate=cbRate(i.cur), fx=Number(i.avgFx)>0?Number(i.avgFx):rate;
@@ -252,9 +253,8 @@ function cbTaxGainCardHtml(groups, scope){
   return `<div class="cb-panel cb-tax-harvest cb-tax-gain${list.length?'':' is-empty'}">
         <div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="해외 일반계좌 종목 중 지금 평가이익인 것입니다. 사람마다 올해 남은 기본공제 안에서 팔아 이익을 확정하면 양도세가 없습니다. 자녀1 은 부양가족 소득 기준까지만 셉니다.">공제 안에서 이익 실현 후보</span> <span class="cb-tax-sell-scope">· ${cbEsc(scope)}</span></span></div>
         ${list.length?`<p class="cb-tax-sell-sub">해외 일반계좌 · 남은 공제 안에서 팔 수 있는 최대 · 종목마다 '이것만 판다면'</p>
-        <div class="cb-tax-hv-head" aria-hidden="true"><span>소유주</span><span>종목</span><span class="r">평가이익</span><span class="r">공제 안 최대</span></div>
+        <div class="cb-tax-hv-head" aria-hidden="true"><span>종목</span><span class="r">평가이익</span><span class="r">공제 안 최대</span></div>
         <div class="cb-tax-hv-list">${list.map(g=>`<div class="cb-tax-gain-owner">${cbEsc(g.owner)} · 남은 공제 <b class="cb-num">${cbKrw(g.room)}</b>${g.dependent?' <span class="cb-tax-gain-dep">부양가족 기준</span>':''}</div>${g.room>0?g.rows.map(x=>`<div class="cb-tax-hv-row">
-            <span>${cbOwnerTag(g.owner)}</span>
             <span class="cb-tax-hv-name" data-overflow-tip="${cbEsc(x.i.name||x.i.tkr)}" data-overflow-watch>${cbFlagCell({cls:cbCls(x.i),i:x.i},22,13)}${cbEsc(x.i.name||x.i.tkr)}</span>
             <b class="cb-num r" style="color:var(--up)">+${cbKrw(x.gain)}</b>
             ${x.sellQty>0?`<span class="cb-num r">${x.all?'전량 ':''}${x.sellQty.toLocaleString('ko-KR')}주${x.all?'':` · 이익 ${cbKrw(x.sellGain)}`}</span>`:`<span class="r cb-tax-hv-zero" data-tip="한 주의 이익이 남은 공제보다 커서 공제 안에서는 한 주도 팔 수 없습니다">—</span>`}

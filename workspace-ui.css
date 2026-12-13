@@ -2357,14 +2357,14 @@ body{font-variant-numeric:tabular-nums}
 .cb-tax-sell-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px;margin-top:12px;align-items:stretch}
 @media(max-width:1279px){.cb-tax-sell-row{grid-template-columns:minmax(0,1fr)}}
 .cb-tax-sell-row>:only-child{grid-column:1/-1}
-/* 공제 안에서 이익 실현 후보(2026-12-13 시안 2) — 손실 상계·매도 순서 줄 위의 따로 한 줄, 왼쪽 칸 폭(손실 상계 카드와 같은 폭) */
-.cb-tax-gain-row>.cb-tax-gain:only-child{grid-column:1}
-@media(max-width:1279px){.cb-tax-gain-row>.cb-tax-gain:only-child{grid-column:1/-1}}
+/* 공제 안에서 이익 실현 후보(2026-12-13 시안 2) — 손실 상계·매도 순서 줄 위의 따로 한 줄, 전체 폭(왼쪽 칸 폭이면 오른쪽 반이 빈다 — .cb-tax-sell-row>:only-child).
+   소유주는 사람 줄이 머리라 종목 칸이 맨 앞. 숫자 두 칸은 줄마다 같은 최소 폭(줄마다 따로 격자라 auto 를 쓰면 칸이 어긋난다) */
 .cb-tax-gain-owner{margin:10px 0 0;padding-bottom:4px;font-size:var(--fs-cap);color:var(--mut)}
 .cb-tax-gain-owner b{color:var(--tx)}
 .cb-tax-gain-dep{margin-left:4px;padding:0 6px;border:1px solid var(--bd2);border-radius:var(--r-sm);color:var(--lab)}
 .cb-tax-gain-note{margin:10px 0 0;font-size:var(--fs-cap);color:var(--lab)}
-.cb-tax-gain .cb-tax-hv-head,.cb-tax-gain .cb-tax-hv-row{grid-template-columns:44px minmax(0,1.5fr) minmax(96px,1fr) minmax(150px,1.2fr)}
+.cb-tax-gain .cb-tax-hv-head,.cb-tax-gain .cb-tax-hv-row{grid-template-columns:minmax(0,2fr) minmax(112px,1fr) minmax(160px,1fr)}
+@media(max-width:768px){.cb-tax-gain .cb-tax-hv-head,.cb-tax-gain .cb-tax-hv-row{grid-template-columns:minmax(0,1fr) 96px 132px;gap:8px}}
 .cb-tax-gain .cb-tax-hv-row>.r{white-space:nowrap}
 /* 실현손익 내역 시장 칸 — 글자는 본문색, 앞 네모가 그래프 범례와 같은 자산군 색(2026-12-13 시안 3-b; 자산군 색은 글자 대비가 모자라 글자에 쓰지 않는다) */
 .cb-tax-mkt{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--tx)}

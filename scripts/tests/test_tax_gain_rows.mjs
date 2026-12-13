@@ -59,7 +59,7 @@ assert.match(html, /매수 환율을 적지 않은 종목은 오늘 환율로 �
 assert.match(T.cbTaxGainCardHtml([], '본인'), /지금 평가이익인 해외 일반계좌 종목이 없습니다/);
 // 배선 — 올해 화면에서만, 손실 상계 줄 위
 const body = grab('cbRenderTax');
-assert.match(body, /\$\{year===nowY\?`<div class="cb-tax-sell-row cb-tax-gain-row">\$\{cbTaxGainCardHtml\(cbTaxGainRows\(ownerDedRows, pfolioData, _cbTaxOwner\)/);
+assert.match(body, /\$\{isCurYear\?`<div class="cb-tax-sell-row cb-tax-gain-row">\$\{cbTaxGainCardHtml\(cbTaxGainRows\(ownerDedRows, pfolioData, _cbTaxOwner\)/);
 assert.ok(body.indexOf('cbTaxGainCardHtml(') < body.indexOf('cbTaxSellRowHtml(harvestRows'), '손실 상계·매도 순서 줄 위');
 // 실현손익 내역의 국내/해외 글자색 = 그래프 범례 색(시안 3-b)
 assert.match(body, /<span class="cb-tax-mkt"><i style="background:\$\{t\.category==='domestic'\?CB_CLS\.kr\.color:CB_CLS\.us\.color\}"/);
