@@ -930,9 +930,17 @@ function benchCombineOwners(tfData, ownerValueMap){
   const labels = (tfData && tfData.labels) || [], data = (tfData && tfData.data) || {};
   const owners = Object.entries(ownerValueMap || {}).filter(([o, w]) => w > 0 && Array.isArray(data[o]) && data[o].some(Number.isFinite));
   if (!owners.length || !labels.length) return null;
+  // 중간에 빈 날(한쪽 시장 휴일 등)은 그 사람의 직전 값을 이어 쓴다 — 빼고 나누면 그날만 다른 사람 수익률로 튀어
+  // 고점 대비 하락이 가짜로 잡힌다(2026-12-13 리뷰). 첫 값이 나오기 전 날만 그 사람을 뺀다.
+  const last = {};
   return labels.map((_, idx) => {
     let sum = 0, wSum = 0;
-    owners.forEach(([o, w]) => { const v = data[o][idx]; if (Number.isFinite(v)) { sum += v * w; wSum += w; } });
+    owners.forEach(([o, w]) => {
+      const raw = data[o][idx];
+      if (Number.isFinite(raw)) last[o] = raw;
+      const v = last[o];
+      if (Number.isFinite(v)) { sum += v * w; wSum += w; }
+    });
     return wSum > 0 ? Math.round(sum / wSum * 100) / 100 : null;
   });
 }
