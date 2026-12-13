@@ -510,8 +510,10 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .cb-divm-maprow{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:stretch;border-top:1px solid var(--bd)}
 .cb-divm-maprow:hover{background:var(--inner-bg)}
 .cb-divm-mapname{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-width:0;min-height:30px;padding:4px 0}
-.cb-divm-mapname>b{font-size:var(--fs-body);font-weight:700;line-height:1.3;color:var(--tx);word-break:keep-all}
-.cb-divm-mapname>small{font-size:var(--fs-cap);font-weight:600;color:var(--t2)}
+/* 이름과 소유주는 한 글 흐름 — 소유주가 긴 이름 아래 따로 한 줄을 차지하지 않고 마지막 낱말 뒤에 붙는다(2026-12-13 '빈 공간 줄이기') */
+.cb-divm-mapname>span{min-width:0;line-height:1.3;word-break:keep-all}
+.cb-divm-mapname b{font-size:var(--fs-body);font-weight:700;color:var(--tx)}
+.cb-divm-mapname small{font-size:var(--fs-cap);font-weight:600;color:var(--t2);white-space:nowrap}
 .cb-divm-mapc{display:flex;align-items:center;justify-content:center;min-width:0}
 .cb-divm-mapc>i{display:block;flex:none;width:var(--d);height:var(--d);border-radius:50%;background:var(--div-bar)}
 .cb-divm-mapc.is-none>i{width:3px;height:3px;background:var(--bd2)}
@@ -1002,7 +1004,8 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-cover p{margin:18px 0 0;max-width:38em;font-size:var(--fs-card);line-height:1.7;color:var(--mut)}
 .rep-cover .rep-scroll-hint{margin-top:clamp(28px,8vh,72px);font-size:var(--fs-cap);color:var(--lab)}
 .rep-scroll-hint::after{content:"";display:block;width:1px;height:36px;margin-top:10px;background:currentColor;opacity:.5}
-.rep-no{margin:0 0 4px;font:700 var(--fs-cap) var(--font-num);color:var(--lab)}
+.rep-no{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 4px;font:700 var(--fs-cap) var(--font-num);color:var(--lab)}
+/* 장 배지(기준일·진행 중)는 '1장' 줄에 — 큰 제목 옆에 두면 좁은 폭에서 제목 아래로 혼자 떨어졌다(2026-12-13 '빈 공간 줄이기') */
 .rep-chapter h2{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 16px;font:800 clamp(26px,3vw,40px)/1.15 var(--font-ui);letter-spacing:-.02em;color:var(--tx)}
 .rep-badge{padding:3px 8px;border:1px solid var(--bd);border-radius:var(--r-sm);font:500 var(--fs-cap)/1.4 var(--font-ui);letter-spacing:0;color:var(--mut);white-space:nowrap}
 .rep-badge.is-now{border-style:dashed}
@@ -1352,10 +1355,6 @@ body.side-collapsed .qf{left:50%;max-width:calc(100vw - 48px)}
 .fin-acct-legend small{color:var(--dim);font-family:var(--font-num);font-size:var(--fs-cap)}
 .fin-acct-note{margin-left:auto;color:var(--dim)}
 .fin-acct-note.is-warn{color:var(--warn-tx);font-weight:700}
-@media(max-width:768px){
-
-  .fin-acct-note{margin-left:0;flex-basis:100%}
-}
 
 /* 글꼴·버튼 한 벌(2026-11-16 2차) — 숫자·영문은 어디서나 Manrope, 한글은 Noto Sans KR 이다(--font-ui 와 --font-num 이 같은 스택).
    SVG 글자는 속성(font-family="…")이 아니라 이 규칙이 글꼴을 준다 — 속성으로 한 글꼴만 적으면 한글이 브라우저 기본 글꼴로 떨어진다.
@@ -2335,10 +2334,7 @@ body{font-variant-numeric:tabular-nums}
   #cb-tax2>.cb-tax-summary-grid>.cb-tax-summary-card>.cb-tax-card-rows{align-self:start}
   #cb-tax2>.cb-tax-summary-grid>.cb-tax-summary-card>.cb-tax-card-note{grid-row:4;align-self:end;margin-top:10px}
 }
-/* 카드가 좁아 보조 글이 한 장이라도 다음 줄로 접히는 폭이면 모든 카드의 보조 글을 다음 줄로 — 한 줄 머리 카드 아래 빈 줄이 생기지 않게 */
-/* 재는 곳은 머리 칸 — 카드에 container-type 을 주면 레이아웃 격리 때문에 subgrid 가 풀린다 */
-#cb-tax2>.cb-tax-summary-grid>.cb-tax-summary-card>.cb-tax-card-head{container-type:inline-size}
-@container (max-width:280px){.cb-tax-card-head>.cb-tax-card-sub{flex-basis:100%}}
+/* 보조 글이 제목 옆에 안 들어가면 cobalt.js cbFitSubSweep 이 숨기고 제목 말풍선으로 옮긴다(2026-12-13 '빈 공간 줄이기') — 머리는 늘 한 줄 */
 /* 보조 한 줄은 제목 줄 오른쪽(2026-12-10 소연 '제목 줄로 올리고 우측 정렬해서 카드 높이 줄일 것') */
 .cb-tax-card-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;min-width:0}
 .cb-tax-card-title::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:var(--card-tone,var(--acc));vertical-align:1px}
@@ -2761,6 +2757,8 @@ body{font-variant-numeric:tabular-nums}
 .cb-stress-hero small{font-size:var(--fs-cap);color:var(--lab)}
 .cb-stress-hero b{font-size:var(--fs-kpi);font-weight:800}
 .cb-stress-hero em{font-style:normal;font-weight:700}
+/* 변화량이 혼자 다음 줄로 떨어질 폭이면 이름표('지금 투자자산 … →')를 한 줄 위로 — 큰 숫자와 변화량이 한 줄에 남는다(cbFitSubSweep 'lead') */
+.cb-stress-hero>small.is-fit-lead{flex-basis:100%}
 .cb-stress-bars{display:flex;flex-direction:column;gap:7px;margin-top:12px}
 .cb-stress-bar{display:grid;grid-template-columns:92px minmax(0,1fr) 88px;align-items:center;gap:10px;font-size:var(--fs-cap)}
 .cb-stress-bar span{display:inline-flex;align-items:center;gap:6px;color:var(--mut)}

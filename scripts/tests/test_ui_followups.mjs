@@ -124,7 +124,7 @@ assert.match(divMonths, /data-div-month="1" aria-pressed="false"[^>]*disabled>/,
   assert.doesNotMatch(desk, /cb-divm-who/, 'PC 달 막대 아래 이름표 줄은 점 지도로 바뀌었다')
   const rowsHtml = desk.match(/<div class="cb-divm-maprow"[\s\S]*?<\/div>/g) || []
   assert.equal(rowsHtml.length, 2, '같은 종목도 사람마다 한 줄(아내 · 본인)')
-  assert.match(rowsHtml[0], /<b>VOO<\/b><small>아내<\/small>/, '큰 줄이 위, 미국 종목은 티커, 가족 전체면 사람 이름 글자')
+  assert.match(rowsHtml[0], /<b>VOO<\/b> <small>아내<\/small>/, '큰 줄이 위, 미국 종목은 티커, 가족 전체면 사람 이름 글자')
   assert.equal((rowsHtml[0].match(/class="cb-divm-mapc/g) || []).length, 12, '줄마다 12칸')
   assert.match(rowsHtml[0], /data-tip="1월 · VOO · 아내 · ₩200"><i style="--d:22px">/, '가장 큰 점 22px, 설명은 달 · 종목 · 사람 · 금액')
   assert.match(rowsHtml[1], /<i style="--d:16px">/, '점 넓이 = 금액의 제곱근(100 은 200 의 0.71배 → 16px)')
@@ -910,7 +910,7 @@ assert.doesNotMatch(cobaltSource, />=0\?'\+':''\)\+cbKrw\(/, '세금 카드의 0
 assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0\)\)[\s\S]*const YB=panel\(vals,40000,/, '빈 세금 그래프 눈금이 +0만을 반복하지 않게 바닥값(월별 줄 4만 원)')
 {
   const ws = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
-  assert.match(ws, /\$\{reportCoverStats\(cur,prev,adjacent,ownerF,todayKey,live,!!split,/, '결산 표지에 핵심 숫자(넣은 돈 막대가 있으면 전월 대비 칸은 그 막대가 대신한다)')
+  assert.match(ws, /\$\{reportCoverStats\(cur,prev,adjacent,ownerF,todayKey,live,!!split\)\}/, '결산 표지에 핵심 숫자(넣은 돈 막대가 있으면 전월 대비 칸은 그 막대가 대신한다)')
   const fn = extractFunction(ws, 'reportCoverStats')
   const ctx = vm.createContext({
     cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'),
@@ -929,7 +929,7 @@ assert.match(cobaltSource, /const pos=Math\.max\(minPos,\.\.\.vs\.filter\(v=>v>0
 {
   // 연간 표지에도 숫자 4칸(2026-11-23) — 뒤 장의 값을 꺼낼 뿐
   const ws = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
-  assert.match(ws, /\$\{reportYearCoverStats\(year,start,last,base,ongoing,ownerF,todayKey,!!ySplit,/, '연간 표지에 핵심 숫자')
+  assert.match(ws, /\$\{reportYearCoverStats\(year,start,last,base,ongoing,ownerF,todayKey,!!ySplit\)\}/, '연간 표지에 핵심 숫자')
   const ctx = vm.createContext({
     cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'),
     cbSignDisp: v => (v > 0 ? '+' : '') + Math.round(v),
@@ -1112,19 +1112,76 @@ console.log('PASS: 2026-12-13 계산 점검')
   // 음수 기호
   const k = { Math }; vm.createContext(k); vm.runInContext(extractFunction(cobaltSource, 'cbKrw'), k)
   assert.equal(k.cbKrw(-300000), '−₩300,000'); assert.equal(k.cbKrw(-0.3), '₩0', '반올림해서 0 이면 부호 없음'); assert.equal(k.cbKrw(1234), '₩1,234')
-  // 카드 높이 — subgrid 는 카드에, 재는 곳(container)은 머리 칸에(카드에 주면 레이아웃 격리로 subgrid 가 풀린다)
+  // 카드 높이 — subgrid 는 카드에. 카드 자체에 container-type 을 주면 레이아웃 격리로 subgrid 가 풀린다
   assert.match(workspaceSource, /@supports \(grid-template-rows:subgrid\)\{\n  #cb-tax2>\.cb-tax-summary-grid>\.cb-tax-summary-card\{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0\}/)
   assert.match(workspaceSource, /\.cb-tax-summary-card>\.cb-tax-card-note\{grid-row:4;align-self:end/)
-  assert.match(workspaceSource, /\.cb-tax-summary-card>\.cb-tax-card-head\{container-type:inline-size\}/)
+  assert.doesNotMatch(workspaceSource, /\.cb-tax-card-head>\.cb-tax-card-sub\{flex-basis:100%\}/, '보조 글을 다음 줄로 내리지 않는다 — 안 들어가면 숨김(cbFitSubSweep, 2026-12-13 빈 공간 줄이기)')
   assert.doesNotMatch(workspaceSource, /\.cb-tax-summary-card\{container-type/, '카드 자체에 container-type 금지')
   // 화면 점검 도구가 같은 줄 카드 숫자 높이를 잰다
   const review = fs.readFileSync(new URL('../screen-review/review.mjs', import.meta.url), 'utf8')
   assert.match(review, /카드 숫자 높이 어긋남/); assert.match(review, /세부 줄 높이 어긋남/)
-  // 같은 검사로 찾은 세 곳 — 투자 계획 지표 줄(769~1179px 두 칸), ETF 소유주 노출 설명 다음 줄, 계좌별 큰 금액 한 줄
+  // 같은 검사로 찾은 세 곳 — 투자 계획 지표 줄(769~1179px 두 칸), ETF 소유주 노출(설명 줄은 그 뒤 말풍선으로), 계좌별 큰 금액 한 줄
   assert.match(workspaceSource, /@media\(min-width:769px\) and \(max-width:1179px\)\{\.fin-goal-kpis\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\.fin-goal-kpis>\.pro-kpi:nth-child\(3\)\{grid-column:1\/-1/)
   const etfCss = fs.readFileSync(new URL('../../etf-explorer.css', import.meta.url), 'utf8')
-  assert.match(etfCss, /\.etf-exposure-total>span\{flex-basis:100%\}/)
+  assert.doesNotMatch(etfCss, /\.etf-exposure-total>span\{flex-basis:100%\}/, '설명 줄은 큰 숫자 말풍선으로 옮겼다')
   assert.match(workspaceSource, /\.acct-kind-value\{[^}]*font-size:min\(var\(--fs-title\),12\.5cqi\);[^}]*white-space:nowrap\}/)
   assert.doesNotMatch(workspaceSource, /\.acct-kind-value\{[^}]*overflow-wrap:anywhere/, '숫자 중간 줄바꿈 금지')
 }
 console.log('PASS: 2026-12-13 카드 높이·남은 공제')
+
+// 2026-12-13 Eddie '카드 제목 아래 우측정렬된 글자가 새로운 줄을 차지해서 거슬려' → '빈 공간 줄이기', '유사 케이스가 다른 페이지에도 있으면 반영해야해'
+// 제목 옆에 안 들어가 혼자 다음 줄로 떨어진 보조 글은 숨기고 그 글을 제목 말풍선으로 — 화면마다가 아니라 cobalt.js 한 곳(CB_FIT_SUBS)
+{
+  const src = cobaltSource
+  const list = src.slice(src.indexOf('const CB_FIT_SUBS = ['), src.indexOf('const CB_FIT_PRESS'))
+  for (const sel of ['.cb-tax-card-head>.cb-tax-card-sub', '.pro-h>.pro-h-r', '.fin-section-head>small', '.etf-section-title>span', '.fin-acct-legend>.fin-acct-note', '.cb-stress-hero>em'])
+    assert.ok(list.includes(`'${sel}'`), '보조 글 목록에 ' + sel)
+  // 가짜 화면으로 판정을 돌린다 — 떨어진 글은 숨김 + 제목 말풍선 맨 앞, 다시 들어가면 보이고 말풍선은 원래대로
+  const mk = (rect, attrs = {}) => {
+    const cls = new Set(), at = { ...attrs }
+    return { rect, children: [], parentElement: null, textContent: attrs.text || '',
+      classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle: (c, on) => { on ? cls.add(c) : cls.delete(c); return on } },
+      getBoundingClientRect() { return this.rect }, getAttribute: k => (k in at ? at[k] : null), setAttribute: (k, v) => { at[k] = String(v) }, removeAttribute: k => { delete at[k] }, hasAttribute: k => k in at,
+      querySelector(sel) { return sel === '[data-tip]' ? (this.children.find(c => c.hasAttribute('data-tip')) || null) : sel === CB_PRESS_SENTINEL ? null : (this.children.find(c => c.sel === sel.replace(':scope>', '')) || null) },
+      get firstElementChild() { return this.children[0] || null } }
+  }
+  const CB_PRESS_SENTINEL = 'button,a,input,select,textarea,label,details,[role="button"]'
+  const host = mk({}), title = mk({ top: 0, bottom: 20, width: 90 }), sub = mk({ top: 24, bottom: 40, width: 60 }, { text: '양도소득세' })
+  title.sel = '.cb-tax-card-title'; sub.sel = '.cb-tax-card-sub'; host.children = [title, sub]; title.parentElement = host; sub.parentElement = host
+  const doc = { querySelectorAll: sel => (sel === '.cb-tax-card-head>.cb-tax-card-sub' ? [sub] : []) }
+  const ctx = { document: doc }
+  vm.createContext(ctx)
+  vm.runInContext(list + src.slice(src.indexOf('const CB_FIT_PRESS'), src.indexOf('(function cbTipIconWatch')), ctx)
+  ctx.cbFitSubSweep()
+  assert.ok(sub.classList.contains('is-fit-hidden'), '다음 줄로 떨어진 보조 글은 숨긴다')
+  assert.equal(title.getAttribute('data-tip'), '양도소득세', '숨긴 글은 제목 말풍선으로')
+  assert.equal(title.getAttribute('data-fit-base'), '', '원래 말풍선(없음)을 적어 둔다 — ⓘ 를 붙이지 않는 표시')
+  sub.rect = { top: 2, bottom: 18, width: 60 }
+  ctx.cbFitSubSweep()
+  assert.ok(!sub.classList.contains('is-fit-hidden'), '폭이 넓어져 제목 옆에 들어가면 다시 보인다')
+  assert.equal(title.getAttribute('data-tip'), null, '말풍선도 원래대로(없음)')
+  // 원래 말풍선이 있던 제목은 숨긴 글을 맨 앞에 붙이고, 되돌리면 원래 글만
+  title.setAttribute('data-tip', '설명'); title.removeAttribute('data-fit-base'); sub.rect = { top: 24, bottom: 40, width: 60 }
+  ctx.cbFitSubSweep()
+  assert.equal(title.getAttribute('data-tip'), '양도소득세\n설명')
+  sub.rect = { top: 2, bottom: 18, width: 60 }; ctx.cbFitSubSweep()
+  assert.equal(title.getAttribute('data-tip'), '설명')
+  // 화면마다 강제로 다음 줄로 내리던 규칙은 없다
+  const etfCss = fs.readFileSync(new URL('../../etf-explorer.css', import.meta.url), 'utf8')
+  assert.doesNotMatch(workspaceSource, /\.fin-acct-note\{margin-left:0;flex-basis:100%\}/, '휴대폰 계좌 범례 각주를 다음 줄로 내리던 규칙')
+  assert.match(styleSource, /\.is-fit-hidden\{display:none!important\}/)
+  assert.match(workspaceSource, /\.cb-stress-hero>small\.is-fit-lead\{flex-basis:100%\}/, '변화량은 숨기지 않고 이름표를 위로')
+  // 숨기지 않고 고친 곳 — 결산 장 배지는 '1장' 줄, 표지 기준일은 맨 위 한 줄, 배당 지도 소유주는 이름에 이어서, 적립식 오늘은 요일 자리
+  const ws = fs.readFileSync(new URL('../../workspace-pages.js', import.meta.url), 'utf8')
+  assert.match(ws, /<p class="rep-no">\$\{no\}장\$\{badge\?' '\+badge:''\}<\/p><h2 id="\$\{id\}-h\$\{no\}"><span class="rep-title">\$\{title\}<\/span><\/h2>/)
+  assert.doesNotMatch(ws, /rep-cover-basis/, '표지 기준일은 숫자 줄 아래 따로 한 줄이 아니라 rep-kicker 에')
+  const div = fs.readFileSync(new URL('../../pages/dividend.js', import.meta.url), 'utf8')
+  assert.match(div, /<span class="cb-divm-mapname"[^`]*><span><b>\$\{cbEscWrap\(nm\)\}<\/b>\$\{showOwner&&r\.owner\?` <small>/)
+  const dca = fs.readFileSync(new URL('../../pages/dca.js', import.meta.url), 'utf8')
+  assert.match(dca, /cbDcaDateKey\(d\)===todayKey\?'<small>오늘<\/small>':`<span>\(\$\{WD\[wd\]\}\)<\/span>`/)
+  assert.doesNotMatch(etfCss, /etf-exposure-total>span/)
+  // 화면 점검 도구가 같은 결함을 센다
+  const review = fs.readFileSync(new URL('../screen-review/review.mjs', import.meta.url), 'utf8')
+  assert.match(review, /보조 글 따로 한 줄/); assert.match(review, /숨긴 보조 글 말풍선 없음/); assert.match(review, /구분점으로 시작하는 줄/)
+}
+console.log('PASS: 2026-12-13 제목 줄 보조 글 한 줄')

@@ -2031,17 +2031,69 @@ function cbTipIconPlain(text, inRow){
 }
 function cbTipIconSweep(){
   document.querySelectorAll('span[data-tip],small[data-tip],em[data-tip]').forEach(e => {
+    // 숨긴 보조 글을 옮겨 받은 말풍선(원래 말풍선 없던 제목)은 용어 설명이 아니라 ⓘ 를 붙이지 않는다(cbFitSubSweep)
+    if (e.getAttribute('data-fit-base') === '') { e.classList.add('tip-plain'); return; }
     const inRow = !!e.closest('tbody tr,[class*="-row"],li') && !e.closest('[class*="head"],thead');
     e.classList.toggle('tip-plain', cbTipIconPlain(e.textContent, inRow));
+  });
+}
+// ── 제목 줄 보조 글은 제목 옆에만(2026-12-13 Eddie '카드 제목 아래 우측정렬된 글자가 새로운 줄을 차지해서 거슬려' → '빈 공간 줄이기',
+// '유사 케이스가 다른 페이지에도 있으면 반영해야해') ──
+// 카드·섹션 머리 오른쪽의 보조 글(양도소득세·소유주별 평가액 같은 것)이 좁은 폭에서 혼자 둘째 줄로 떨어지면 그 줄만큼 빈 공간이 생긴다.
+// 그럴 때만 그 글을 숨기고(.is-fit-hidden) 같은 글을 제목 말풍선 맨 앞에 붙인다. 폭이 넓어져 다시 들어가면 보이고 말풍선도 원래대로.
+// 화면 함수마다 손대지 않고 이 목록 한 곳에서 판정한다. 누를 것(버튼·링크·입력)이 든 머리 오른쪽은 숨기지 않는다(기간 버튼은 다음 줄로 내린다).
+// [보조 글, 말풍선을 받을 곳(머리 칸 → 요소, null 이면 이미 다른 곳에 같은 글이 있어 붙이지 않는다), 방식]
+// 방식 'lead' 는 숨기지 않고 앞 이름표를 한 줄 위로 올린다 — 숫자 옆 변화량처럼 빼면 안 되는 값(리스크 '이런 일이 생기면').
+const CB_FIT_SUBS = [
+  ['.cb-tax-card-head>.cb-tax-card-sub', h => h.querySelector(':scope>.cb-tax-card-title')],
+  ['.pro-h>.pro-h-r', h => h.querySelector(':scope>b')],
+  ['.fin-section-head>small', h => h.querySelector(':scope>span')],
+  ['.etf-section-title>span', h => h.querySelector(':scope>b')],
+  ['.etf-exposure-legend>.etf-other', null],              // 막대 말풍선에 세 값이 다 있다
+  ['.fin-acct-legend>.fin-acct-note', h => [...h.children].find(c => c.querySelector(':scope>.fin-ice-hatch')) || h.firstElementChild],
+  ['.fin-newmoney>.fin-newmoney-gap', h => h.querySelector(':scope>.fin-newmoney-lab')],
+  ['.cb-tax-quiet>.cb-tax-quiet-hint', null],              // '마우스를 올리면' 안내 — 칩마다 말풍선이 있다
+  ['.cb-dca-upcoming-head>small', h => h.querySelector(':scope>.cb-panel-title')],
+  ['.etf-pick-foot>.etf-counts', h => h.querySelector(':scope>.etf-live')],
+  ['.cb-stress-hero>em', h => h.querySelector(':scope>small'), 'lead'],
+];
+const CB_FIT_PRESS = 'button,a,input,select,textarea,label,details,[role="button"]';
+function cbFitSubSweep(){
+  const items = [];
+  CB_FIT_SUBS.forEach(([sel, pick, mode]) => document.querySelectorAll(sel).forEach(sub => {
+    const host = sub.parentElement, first = host && host.firstElementChild;
+    if (!first || first === sub || sub.querySelector(CB_FIT_PRESS)) return;
+    items.push({ sub, first, mode, tgt: pick ? pick(host) : null });
+  }));
+  // 되돌리기(쓰기) → 재기(읽기) → 숨기기(쓰기)를 한 번씩 — 읽기·쓰기를 섞으면 브라우저가 매번 배치를 다시 한다
+  items.forEach(x => { x.sub.classList.remove('is-fit-hidden'); if (x.tgt) x.tgt.classList.remove('is-fit-lead'); });
+  items.forEach(x => { const s = x.sub.getBoundingClientRect(), f = x.first.getBoundingClientRect(); x.drop = s.width > 0 && f.width > 0 && s.top >= f.bottom - 2; });
+  items.forEach(x => {
+    if (x.mode === 'lead') { if (x.drop && x.tgt) x.tgt.classList.add('is-fit-lead'); return; }
+    x.sub.classList.toggle('is-fit-hidden', x.drop);
+    if (!x.tgt) return;
+    const tgt = x.tgt.querySelector('[data-tip]') || x.tgt;
+    if (!tgt.hasAttribute('data-fit-base')) tgt.setAttribute('data-fit-base', tgt.getAttribute('data-tip') || '');
+    const base = tgt.getAttribute('data-fit-base'), txt = (x.sub.textContent || '').replace(/\s+/g, ' ').trim();
+    const tip = x.drop ? [txt, base].filter(Boolean).join('\n') : base;
+    if (tip) tgt.setAttribute('data-tip', tip); else tgt.removeAttribute('data-tip');
   });
 }
 (function cbTipIconWatch(){
   if (typeof MutationObserver === 'undefined' || !document.body) return;
   let queued = false;
-  const run = () => { queued = false; cbTipIconSweep(); };
-  cbTipIconSweep();
+  const run = () => { queued = false; cbFitSubSweep(); cbTipIconSweep(); };
+  run();
   new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } })
     .observe(document.body, { subtree:true, childList:true });
+  // 폭이 바뀌면 다시 잰다 — 창 크기와 사이드바 접기(본문 폭만 바뀐다) 둘 다. 높이만 바뀐 것(보조 글을 숨긴 결과)은 무시한다
+  let lastW = 0;
+  const area = document.querySelector('.content-area');
+  if (area && typeof ResizeObserver !== 'undefined') new ResizeObserver(es => {
+    const w = Math.round(es[0].contentRect.width);
+    if (w !== lastW) { lastW = w; if (!queued) { queued = true; requestAnimationFrame(run); } }
+  }).observe(area);
+  else window.addEventListener('resize', () => { if (!queued) { queued = true; requestAnimationFrame(run); } });
 })();
 // ── 미끄러지는 선택 표시(2026-12-09 사용자 결정 — 디자이너 리뷰 인터랙션 시안 '마음에 들어') ──
 // 기간·보기 버튼(.pro-seg)과 머리줄 소유주 버튼(.owner-tabs·#cf-owner-bar·#bubble-owner-bar)의 선택 판이 누른 버튼으로 미끄러진다(--dur, --ease-out, 튕김 없음).

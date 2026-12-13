@@ -8,6 +8,8 @@
 //   node scripts/screen-review/review.mjs contrast [--views cdash,perf2] [--themes light,dark] [--repo <앱 폴더>] [--inject a.css] [--out 결과.json]
 //   node scripts/screen-review/review.mjs scan [--views ...(기본 전부)] [--widths 1440,1280,1024,390] [--themes light] — 숫자 잘림·카드 밖 넘침·12px 미만·NaN·스크립트 오류
 //   node scripts/screen-review/review.mjs numbers — 소유주 넷의 합 = 전체(홈·보유·배당·적립식 숫자 칸)
+//   node scripts/screen-review/review.mjs crop --views tax2 --sel ".cb-tax-summary-grid" [--widths 1440] [--max 1] [--click <선택자>] --out <폴더> — 한 부분만 잘라 찍기
+//   scan --crops <폴더> — 찾은 결함마다 카드를 잘라 찍는다
 //   모든 명령에 --fixture default|empty|big|<파일> (기본 default = fixture.mjs, empty = 보유 없음, big = 큰 금액)
 //
 // 브라우저 밖으로는 나가지 않는다: /api/* 는 가짜 응답, CDN·글꼴은 npm 꾸러미를 받아 대신 준다(클라우드 프록시가 CDN 을 막는다).
@@ -298,6 +300,40 @@ function scanPage() {
       if (fd > 6) out.push({ kind: '세부 줄 높이 어긋남', el: firsts.map(f => label(f).replace(/^\S+ /, '')).join(' / ') + ' @' + label(same[0].k.parentElement).split(' ')[0], over: Math.round(fd) })
     }
   }
+  // 제목 줄의 보조 글이 좁아서 혼자 다음 줄로 떨어졌는가(2026-12-13 Eddie '카드 제목 아래 우측정렬된 글자가 새로운 줄을 차지해서 거슬려') —
+  // 줄바꿈하는 flex 머리 칸(아이 6개 이하)에서 둘째 줄부터가 누를 것 없는 작은 글자뿐이면 센다. 빼는 것: 범례·칩처럼 같은 종류가 이어서 접힌 것,
+  // 왼쪽에 붙은 긴 설명 문단(40자 넘게 — 원래 문단이다). 오른쪽에 붙인 글이 혼자 내려오면 길이와 상관없이 센다. 줄 첫머리의 '·' 도 센다.
+  const fs = el => parseFloat(getComputedStyle(el).fontSize)
+  const kindOf = el => el.tagName + '.' + el.className
+  const interactive = el => el.matches('button,a,input,select,textarea,label,[role="button"],[role="tab"]') || !!el.querySelector('button,a,input,select,textarea,[role="button"],[role="tab"]')
+  const rightSide = el => { const s = getComputedStyle(el), pr = el.parentElement.getBoundingClientRect(), r = el.getBoundingClientRect(); return s.marginLeft !== '0px' && pr.right - r.right < 2 && r.left - pr.left > 24 || s.textAlign === 'right' || s.textAlign === 'end' }
+  for (const c of all) {
+    const cs = getComputedStyle(c)
+    if (!/flex/.test(cs.display) || cs.flexWrap === 'nowrap' || cs.flexDirection.startsWith('column')) continue
+    if (c.matches('summary,button,[role="button"]')) continue // 누르는 칸 안의 '보기 ▸' 같은 표시는 보조 글이 아니다
+    const kids = [...c.children].filter(k => vis(k) && getComputedStyle(k).position !== 'absolute')
+    if (kids.length < 2 || kids.length > 6) continue
+    const lines = []
+    for (const k of kids) { const r = k.getBoundingClientRect(), ln = lines.find(l => r.top < l.bottom - 2); if (ln) { ln.kids.push(k); ln.bottom = Math.max(ln.bottom, r.bottom) } else lines.push({ top: r.top, bottom: r.bottom, kids: [k] }) }
+    if (lines.length < 2) continue
+    const firstFs = Math.max(...lines[0].kids.map(fs)), firstKinds = new Set(lines[0].kids.map(kindOf))
+    const box = () => { const pr = (c.closest('.cb-panel,.pro-kpi,.cb-tax-summary-card') || c).getBoundingClientRect(); return [pr.left, pr.top + scrollY, pr.width, pr.height].map(Math.round) }
+    for (const ln of lines.slice(1)) {
+      const first = ln.kids[0], txt = ln.kids.map(k => (k.innerText || '').trim()).join(' ')
+      if (/^[·•|]$/.test((first.innerText || '').trim())) { out.push({ kind: '구분점으로 시작하는 줄', el: label(c), box: box() }); continue }
+      if (!ln.kids.every(k => !interactive(k) && (k.innerText || '').trim() && fs(k) <= firstFs + 0.5)) continue
+      if (ln.kids.every(k => firstKinds.has(kindOf(k)))) continue // 범례·칩·같은 종류 목록이 이어서 접힘
+      if (ln.kids.every(k => [...k.children].some(x => !x.textContent.trim()))) continue // 색 견본이 달린 범례 — 그래프를 읽는 데 필요하다
+      if (!rightSide(first) && txt.length > 20) continue // 왼쪽에 붙은 설명 문장(휴대폰 계좌 줄의 진단 글 등) — 원래 글 흐름이다
+      out.push({ kind: '보조 글 따로 한 줄', el: label(first) + ' @' + label(c).split(' ')[0], box: box() })
+    }
+  }
+  // 숨긴 보조 글(cbFitSubSweep)은 같은 글이 머리 칸의 말풍선에 있어야 한다 — 막대 말풍선에 있는 ETF '그 외'·안내 문구는 뺀다
+  for (const h of view.querySelectorAll('.is-fit-hidden')) {
+    if (h.matches('.etf-other,.cb-tax-quiet-hint')) continue
+    const t = (h.textContent || '').replace(/\s+/g, ' ').trim()
+    if (![...h.parentElement.querySelectorAll('[data-tip]')].some(x => x.getAttribute('data-tip').includes(t))) out.push({ kind: '숨긴 보조 글 말풍선 없음', el: label(h) })
+  }
   if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push({ kind: '문서 가로 스크롤', sw: document.documentElement.scrollWidth })
   const txt = view.innerText || ''
   for (const bad of ['NaN', 'undefined', 'Infinity', '[object', 'null원']) if (txt.includes(bad)) out.push({ kind: '이상한 글자', el: txt.slice(Math.max(0, txt.indexOf(bad) - 30), txt.indexOf(bad) + 20).replace(/\s+/g, ' ') })
@@ -317,13 +353,38 @@ async function scan(o) {
       const found = (await p.evaluate(scanPage)).concat(errors.map(e => ({ kind: '스크립트 오류', el: e })))
       const seen = new Set(), uniq = found.filter(f => { const k = f.kind + f.el; if (seen.has(k)) return false; seen.add(k); return true })
       total += uniq.length
-      if (uniq.length) { console.log(`${view} ${theme} ${width}px — ${uniq.length}건`); uniq.slice(0, 8).forEach(f => console.log('   ', f.kind, f.el || '', f.over ? `(${f.over}px)` : '')) }
+      if (o.crops) for (const [i, f] of uniq.filter(f => f.box).entries()) { fs.mkdirSync(o.crops, { recursive: true }); const [x, y, w, h] = f.box; await p.screenshot({ path: path.join(o.crops, `${view}-${theme}-${width}-${i}.png`), fullPage: true, clip: { x: Math.max(0, x - 8), y: Math.max(0, y - 8), width: Math.min(w + 16, width), height: Math.min(h + 16, 700) } }).catch(() => {}) }
+      if (uniq.length) { console.log(`${view} ${theme} ${width}px — ${uniq.length}건`); uniq.slice(0, 40).forEach(f => console.log('   ', f.kind, f.el || '', f.over ? `(${f.over}px)` : '')) }
     }
     await p.close()
   }
   await browser.close()
   console.log(total ? `결함 후보 ${total}건 (--fixture ${FIX_ARG})` : `결함 없음 (--fixture ${FIX_ARG})`)
   if (total) process.exitCode = 1
+}
+// 한 부분만 잘라 찍는다 — 화면 전체가 아니라 카드·머리 줄 전후를 비교할 때(배경 여백 12px 을 남긴다).
+//   crop --views tax2 --sel ".cb-tax-summary-grid" [--widths 1440] [--themes light,dark] --out <폴더>
+async function crop(o) {
+  const { chromium } = require('playwright')
+  const repo = path.resolve(o.repo || REPO_DEFAULT), out = path.resolve(o.out || 'crops')
+  fs.mkdirSync(out, { recursive: true })
+  const browser = await chromium.launch()
+  for (const width of list(o.widths, '1440').map(Number)) {
+    const { p } = await openApp(browser, repo, width)
+    for (const theme of list(o.themes, 'light,dark')) for (const view of list(o.views, 'cdash')) {
+      await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
+      await p.waitForTimeout(1200)
+      if (o.click) await p.evaluate(sel => document.querySelector('.view-section.active ' + sel)?.click(), o.click), await p.waitForTimeout(800)
+      const els = await p.$$(`.view-section.active ${o.sel}`)
+      for (const [i, el] of els.slice(0, Number(o.max || 1)).entries()) {
+        await el.scrollIntoViewIfNeeded()
+        const b = await el.boundingBox(); if (!b) continue
+        await p.screenshot({ path: path.join(out, `${view}-${theme}-${width}${i ? '-' + i : ''}.png`), clip: { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: Math.min(b.width + 24, width), height: Math.min(b.height + 24, 1000) } })
+      }
+    }
+    await p.close()
+  }
+  await browser.close()
 }
 // 소유주 넷(본인·아내·자녀1·아버지)의 숫자 칸을 더하면 '전체'와 같은가 — 같은 이름의 칸만, 금액(₩)만 비교한다.
 async function numbers(o) {
@@ -370,4 +431,5 @@ else if (cmd === 'compare') await compare(o)
 else if (cmd === 'contrast') await contrast(o)
 else if (cmd === 'scan') await scan(o)
 else if (cmd === 'numbers') await numbers(o)
+else if (cmd === 'crop') await crop(o)
 else { console.log('쓰는 법: review.mjs shot --out <폴더> ... | review.mjs compare --before <폴더> --after <폴더> --out <그림.png> | review.mjs contrast --views cdash'); process.exitCode = 1 }
