@@ -441,7 +441,7 @@ function cbDrawdownCardHtml(ownerF){
 // 레버리지·인버스는 노출 배수만큼(cbLeveragedInverseMeta) 키우고 인버스는 방향을 뒤집는다.
 // 환율 가정은 미국·일본 몫(이름에 (H)·환헤지가 있는 ETF 는 빼고)·외화 현금·가상화폐·금(국제 가격이 달러)에 곱한다.
 // 한국 몫은 상장된 곳이 미국이어도 환율 가정을 받지 않는다(원화 값이 그대로면 달러 값이 환율만큼 움직인다).
-const CB_STRESS_KEYS=[['us','미국 주식'],['kr','한국 주식'],['jp','일본 주식'],['crypto','가상화폐'],['gold','금'],['fx','원/달러 환율']];
+const CB_STRESS_KEYS=[['us','미국 주식'],['kr','한국 주식'],['jp','일본 주식'],['crypto','가상화폐'],['gold','금'],['fx','원/외화 환율']];   // 달러만이 아니라 엔·외화 현금에도 같은 가정을 곱한다(2026-12-13 점검)
 const CB_STRESS_PRESETS=[
   {id:'mild',label:'가벼운 조정',s:{us:-10,kr:-10,jp:-10,crypto:-20,gold:0,fx:0}},
   {id:'crash',label:'큰 하락',s:{us:-30,kr:-30,jp:-30,crypto:-60,gold:5,fx:10}},
@@ -490,7 +490,7 @@ function cbStressCardHtml(){
     <div class="owner-tabs cb-stress-presets" role="group" aria-label="가정 고르기">${CB_STRESS_PRESETS.map(p=>`<button class="owner-btn${_cbStress.id===p.id?' active':''}" data-stress-preset="${p.id}" aria-pressed="${_cbStress.id===p.id}" onclick="cbStressPreset('${p.id}')">${p.label}</button>`).join('')}</div>
     <div class="cb-stress-inputs">${CB_STRESS_KEYS.map(([k,l])=>`<label><span>${l}</span><span class="cb-stress-in"><input class="cb-input" inputmode="decimal" data-neg="1" data-no-comma="1" value="${_cbStress.s[k]}" oninput="cbStressSet('${k}',this.value)"><em>%</em></span></label>`).join('')}</div>
     <div id="cb-stress-result" aria-live="polite">${cbStressResultHtml()}</div>
-    <small class="cb-dd-note">환율 +10% = 원화 약세(1달러가 10% 더 비싸짐) — 외화 자산의 원화 값이 오릅니다</small>
+    <small class="cb-dd-note">환율 +10% = 원화 약세(달러·엔 등 외화가 10% 더 비싸짐) — 외화 자산의 원화 값이 오릅니다</small>
   </div>`;
 }
 // 큰 숫자 색은 옆 판정 배지와 같은 뜻으로(합친 카드는 판정이 더 나쁜 쪽을 따른다 — 2026-12-07 '경고' 옆 주황 숫자).

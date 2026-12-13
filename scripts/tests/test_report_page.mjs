@@ -156,6 +156,11 @@ ctx.cfData = [{ date: '2026-03-25', type: '수입', cat: '배당금', amt: 40, o
 const dv = ctx.reportDividendYear('2026', null, '2026-11-11');
 assert.deepEqual(Array.from(dv.months, (m) => m.v), [0, 0, 40, 0, 0, 0, 0, 0, 0, 0, 50, 70]);
 assert.deepEqual(Array.from(dv.months, (m) => m.kind).slice(9), ['rec', 'est', 'est']);
+// 지급일 '미정' 배당 줄 — 현금 흐름 표(_cfRowYm)와 같은 달로 센다(예전에는 결산 배당 장에서 빠졌다)
+vm.runInContext(script.match(/function _cfRowYm\(item\)\{[\s\S]*?\n\}/)[0], ctx);
+ctx.cfData = [{ date: '미정', divKey: 'SCHD_2026_6', type: '수입', cat: '배당금', amt: 25, owner: '본인' }, { date: '2026-03-25', type: '수입', cat: '배당금', amt: 40, owner: '본인' }];
+assert.equal(ctx.reportDividendYear('2026', null, '2026-11-11').months[5].v, 25, '지급일 미정 배당은 divKey 의 달에 들어간다');
+assert.equal(ctx.reportDividendYear('2025', null, '2026-11-11').recorded, false, '다른 해의 미정 배당은 세지 않는다');
 ctx.cfData = [];
 assert.equal(ctx.reportDividendYear('2026', null, '2026-11-11').months[2].v, null, '기록이 하나도 없으면 0 이 아니라 빈칸');
 

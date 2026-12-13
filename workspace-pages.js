@@ -499,9 +499,11 @@ function reportDividendYear(year, ownerF, todayKey){
   const rec=Array(12).fill(0); let recorded=false;
   (typeof cfData!=='undefined'&&Array.isArray(cfData)?cfData:[]).forEach(e=>{
     if(!e||e.type!=='수입'||e.cat!=='배당금') return;
-    const d=String(e.date||''); if(!/^\d{4}-\d{2}/.test(d)||d.slice(0,4)!==y) return;
+    // 지급일 '미정' 배당 줄도 현금 흐름 표와 같은 달로 넣는다(_cfRowYm — divKey 의 연·월)
+    const ym=typeof _cfRowYm==='function'?_cfRowYm(e):(/^\d{4}-\d{2}/.test(String(e.date||''))?String(e.date).slice(0,7):'');
+    if(!ym||ym.slice(0,4)!==y) return;
     if(ownerF&&e.owner!==ownerF) return;
-    rec[Number(d.slice(5,7))-1]+=Number(e.amt)||0; recorded=true;
+    rec[Number(ym.slice(5,7))-1]+=Number(e.amt)||0; recorded=true;
   });
   const est=(typeof divHistoryYears==='function'&&divHistoryYears().map(String).includes(y))?divHistoryOf(y,ownerF||'전체').map(v=>Number(v)||0):null;
   const months=rec.map((v,i)=>{

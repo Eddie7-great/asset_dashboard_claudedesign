@@ -15,7 +15,6 @@
 - **보유 목록** — 투자자산 등록·수정·삭제(모든 화면의 원본). 숫자 카드 4개 → 자산군 탭(주식/가상화폐/금/현금) → 검색·계좌 필터. 종목명을 누르면 **매수·매도 입력** 창, 적립식 칸을 누르면 **적립식 설정** 창이 열립니다. 보기 전환 줄:
   - **종목별** — 기본 표
   - **계좌별** — 소유주 → 증권사 → 계좌 트리, 계좌를 누르면 종목이 펼쳐짐
-  - **구성원별** — 구성원 카드 필터 + 보유 자산 표 + 소유주별 자산군 구성
 
 ### 3. 투자 분석
 - **성과** — 소유주별 포트폴리오 vs S&P 500 · KOSPI 정규화 차트와 기간별 수익률 표·MDD. *현재 보유 비중을 기간 시작일부터 소급 적용한 백캐스트*이며 화면에 그렇게 표기됩니다. 아래 **투자자산 추이** 카드는 매일 기록된 실제 평가액을 그립니다(부동산·부채 제외, 수익률 아님)
@@ -31,7 +30,7 @@
 - **목표** — 목표별 진행 비교·목표 일정·목표 카드(남은 금액 ÷ 남은 개월, 수익률 0% 가정, 기한 미정 가능). 현금 안전판 **목표 개월수**도 여기서 바꿉니다
 - **리밸런싱** — 목표 비중 대비 '현재 vs 목표' 막대 → 필요 조정액 → 월 적립식 보정안, 계좌 배치 진단 트리
 - **적립식 매수** — 조회 전용. 켜 둔 규칙(진행 중·금액 미입력), 앞으로 10일 매수 일정, 다음 매수일, 월 환산 배분. 규칙 추가·수정·중단은 보유 목록의 적립식 칸(설정 창)에서 합니다
-- **투자 시뮬레이터** — 세 개 탭. **과거 성과 백테스트**(단일 종목, 수정주가 기준 적립식), **추가 투자 배분**(새로 넣을 돈을 목표 비중대로 나누는 메모리 전용 시나리오), **은퇴 자금 예상**(오늘 돈 가치 기준 가상 계산)
+- **투자 시뮬레이터** — 두 개 탭. **추가 투자 배분**(새로 넣을 돈을 목표 비중대로 나누는 메모리 전용 시나리오), **은퇴 자금 예상**(오늘 돈 가치 기준 가상 계산)
 
 ### 6. 현금 흐름
 머리줄 탭 세 개: **월별 현금흐름**(수입·지출 가계부, 일회성·자동이체, 수입/지출 구성 차트와 선택 달 요약) · **고정비 관리**(고정비 표·분포, 대출 상환 조건, 적립식 매수 묶음) · **일정**(적립 매수·자동이체·배당 예정일 달력). 여기서 고정비로 분류한 항목이 현금 안전판의 기준이 됩니다.
@@ -87,6 +86,14 @@ npm run check:tax-rules:remote   # 공식 법령·국세청 페이지까지 실�
 | `SESSION_SECRET` | HttpOnly 로그인 세션 서명 키 — 충분히 긴 무작위 값 사용 |
 | `INTERNAL_API_TOKEN` | Node 서버리스 함수가 Python 내부 API를 호출할 때만 쓰는 별도 무작위 토큰 |
 | `INTERNAL_API_ORIGIN` | (선택) 내부 API 호출용 고정 HTTPS origin. 미설정 시 Vercel 배포 URL 사용 |
+| `FMP_API_KEY` | 재무·실적 예비 출처(`api/_fmp.ts`). 없으면 공시 계산만 씁니다 |
+| `SEC_USER_AGENT` | SEC 공시 조회 때 보내는 연락처 머리글(`api/_sec.ts`) |
+| `CRON_SECRET` | 매크로 지표 갱신 호출(`api/macro.ts`)을 배치만 부르도록 확인하는 값 |
+| `EXCHANGE_KEY` | (선택) 환율 예비 출처(`api/price.ts`) |
+| `ECOS_API_KEY` | (선택) 한국은행 기준금리·CPI(`api/macro.ts`) |
+| `KRX_ID` · `KRX_PW` | (선택) 국내 시세·ETF 조회 로그인(`api/dashboard.py`) |
+
+GitHub Actions 비밀값(배치 전용): `KV_REST_API_URL`·`KV_REST_API_TOKEN`(순자산·결산 기록), `FMP_API_KEY`·`SEC_USER_AGENT`(종목 찾기 미국), `DART_API_KEY`(종목 찾기 국내), `ECOS_API_KEY`(한국은행 매크로), `KRX_ID`·`KRX_PW`(국내 ETF 구성종목).
 
 기존 배포와 같은 Upstash 인스턴스를 연결하면 기존 자산 데이터가 그대로 표시됩니다.
 과거 `AUTH_TOKEN` bearer는 더 이상 허용하지 않습니다. 무중단 업그레이드를 위해 `SESSION_SECRET`이
@@ -97,22 +104,22 @@ npm run check:tax-rules:remote   # 공식 법령·국세청 페이지까지 실�
 
 - `index.html` — 모든 뷰가 `<div id="view-*">`로 선언된 단일 페이지
 - `tax-rules.js` — 대한민국 세금·증여 규칙 버전, 공식 출처, 계산 가정·제외 항목
-- `script.js` — 데이터 엔진 + 기존 기능 뷰 (~7,700줄, 모듈 시스템 없음)
+- `core/*.js` + `script.js` — 데이터 엔진 + 기존 기능 뷰(예전 한 파일을 순서대로 자른 조각, 모듈 시스템 없음)
 - `finance.js` — 목표·리밸런싱·투자자산 추이·데이터 상태. `script.js`의 저장 엔진과 `cobalt.js`의 표시 헬퍼를 재사용
 - `navigation.js` — 여덟 개 메뉴(`APP_NAV`)와 세부 링크, 보기 전환 줄(`NAV_MODES`·`NAV_HOST`), 옛 링크 해석, 메뉴 간 소유주 범위 유지
-- `backtest.js` / `simulator.js` / `etf-explorer.js` — 백테스트·추가 투자 배분·은퇴 자금 예상·ETF 탐색. 모두 Cobalt 가 렌더할 때까지 함수만 정의합니다
+- `simulator.js` / `etf-explorer.js` — 추가 투자 배분·은퇴 자금 예상·ETF 탐색. 모두 Cobalt 가 렌더할 때까지 함수만 정의합니다
 - `workspace-pages.js` — 계좌별 보기·일정·결산 리포트 화면(조회 전용)
 - `workspace-ui.css` / `etf-explorer.css` — `style.css` 뒤에 로드되어 통합 워크스페이스와 ETF 탐색 레이아웃을 덮어씁니다
 - `core/*.js` + `script.js` — 예전 `script.js`(약 7,900줄)를 내용 그대로 14조각으로 이어 자른 것. 데이터·배당·자동이체·보유 목록·현금 흐름·시세·로그인·트리맵·KV·서버 연동 순이며, 이 순서대로 로드합니다
-- `pages/*.js` — 화면별 렌더러(성과·구성원별·리스크·배당·증여·세금·적립식). `cobalt.js` 보다 먼저 로드하며 함수·상태 선언만 둡니다
+- `pages/*.js` — 화면별 렌더러(성과·리스크·배당·증여·세금·적립식·차트 공부·추세추종·거래내역 올리기). `cobalt.js` 보다 먼저 로드하며 함수·상태 선언만 둡니다
 - `cobalt.js` — 공통 헬퍼·홈 화면 + 라우터. `switchView`/`changeOwner`/`saveAssetsToKV`/`fetchDivData` 등을 감싸 재렌더와 데이터 신선도 기록을 통합
 - `style.css` — 디자인 토큰(`:root`=기본, `[data-theme="light"]`, `[data-theme="dark"]`) + 시안 토큰 별칭(`--tx`, `--panel`, `--accSoft` 등)
 - `api/` — Vercel 서버리스 함수 (가격/배당/환율/검색/KV 프록시/인증)
-- `.github/workflows/` — 자동 배치. `품질 검사`(push·PR), `ETF 구성종목 수집`(미국 장 마감 뒤 평일 KST 07:30, 리포에 커밋), `순자산 스냅샷 기록`(매일 KST 16:40, KV에 직접 기록 — 월말 결산 보관도 함께), `세금·증여 공식 근거 점검`(매일, 알림만)
+- `.github/workflows/` — 자동 배치. `품질 검사`(push·PR), `ETF 구성종목 수집`(미국 장 마감 뒤 평일 KST 07:30, 리포에 커밋), `순자산 스냅샷 기록`(매일 KST 16:40, KV에 직접 기록 — 월말 결산 보관도 함께), `세금·증여 공식 근거 점검`(매일, 알림만), `종목 찾기 목록`(미국 평일 KST 07:45·국내 평일 KST 16:40, 리포에 커밋), `매크로 지표`(FRED·한국은행, KV에 기록)
 - `docs/invariants.md` — **건드리면 안 되는 것.** 실제로 사고가 났던 자리와 그 증상, `npm test` 로는 확인되지 않는 영역(워크플로·모바일 레이아웃·CDN 실패·터치)을 정리했습니다. 수정 작업을 맡기기 전에 이 문서를 먼저 읽게 하세요
 - `scripts/tests/` — 회귀 테스트. `npm test` 가 전체 게이트(문법 검사 → `tsc --noEmit` → Node 테스트 → Python 테스트)를 돌리고, GitHub Actions(`품질 검사`)가 push·PR 마다 같은 명령을 실행합니다. 개별 실행은 `node scripts/tests/<file>.mjs`
 
-> 스크립트 로드 순서는 `tax-rules.js` → `core/*.js`(13개) → `script.js` → `finance.js` → `navigation.js` → `backtest.js` → `simulator.js` → `etf-explorer.js` → `workspace-pages.js` → `pages/*.js`(화면별 렌더러) → `cobalt.js` 로 고정입니다.
+> 스크립트 로드 순서는 `tax-rules.js` → `core/*.js`(13개) → `script.js` → `finance.js` → `navigation.js` → `simulator.js` → `etf-explorer.js` → `workspace-pages.js` → `pages/*.js`(화면별 렌더러) → `cobalt.js` 로 고정입니다.
 > `cobalt.js`가 `CB_VIEWS`에서 다른 파일의 렌더 함수를 참조하고 전역 함수들을 감싸기 때문에 마지막에 와야 합니다. 스타일시트는 `style.css` → `workspace-ui.css` → `etf-explorer.css` 순입니다.
 
 자세한 개발 규칙은 `CLAUDE.md`(기계가 읽는 판본)와 `docs/invariants.md`(사람이 읽는 판본)를 참고하세요.

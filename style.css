@@ -979,7 +979,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .cb-perf-detail-table{min-width:0;border:1px solid var(--bd);border-radius:var(--r-md);overflow:hidden;display:flex;flex-direction:column}
     /* 'S&P 500 대비' 칸 최소 72px — 머리글 글자(약 71px)보다 좁으면 1180px 창에서 칸 밖으로 3px 나가 값 끝선과 어긋났다(2026-12-09) */
     .cb-perf-detail-head,
-    .cb-perf-detail-row{display:grid;grid-template-columns:minmax(80px,110px) minmax(140px,2fr) repeat(6,minmax(46px,1fr)) minmax(72px,1fr) minmax(52px,.9fr);align-items:center;column-gap:6px}
+    .cb-perf-detail-row{display:grid;grid-template-columns:minmax(80px,110px) minmax(140px,2fr) repeat(6,minmax(46px,1fr)) minmax(72px,1fr) minmax(58px,.9fr);align-items:center;column-gap:6px}
     .cb-perf-detail-head{padding:9px 8px;background:var(--inner);font-size:var(--fs-micro);color:var(--dim);text-align:right}
     .cb-perf-detail-head>span:first-child{text-align:left}
     .cb-perf-detail-head>span{min-width:0;white-space:nowrap}
