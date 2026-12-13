@@ -269,7 +269,7 @@ console.log('test_menu_review: OK')
   assert.doesNotMatch(n.lines.join(' '), /양도세 0/, '자녀1 에는 "세금 0" 안내를 쓰지 않는다')
   // 기록 없는 사람이 여럿이면 '씩', 부양가족은 기준 금액으로
   const none = ctx.cbTaxDeductionNotes(ctx.cbTaxOwnerDeductionRows([], ['본인', '아내', '자녀1', '아버지'], 2500000, 1000000, 0.22), [], 2500000, true)
-  assert.deepEqual([...none.lines], ['실현 기록 없는 본인·아내·아버지 ₩2,500,000씩 · 자녀1\u00a0₩1,000,000(부양가족 기준까지)'])
+  assert.deepEqual([...none.lines], ['실현 기록 없는 본인·아내·아버지 ₩2,500,000씩 · <span data-tip="부양가족 소득 기준(연 소득금액 ₩1,000,000)까지만 셉니다 — 넘으면 다음 해 연말정산 부양가족 공제에서 빠질 수 있습니다">자녀1\u00a0₩1,000,000까지</span>'])
   assert.equal(none.tip, '', '기록 있는 사람이 둘 미만이면 말풍선 없음')
   // 한 사람 보기는 그 사람 줄만 — 기록 없는 사람 각주를 쓰지 않는다
   assert.deepEqual([...ctx.cbTaxDeductionNotes(rows.filter(r => r.owner === '아버지'), [], 2500000, false).lines], [])

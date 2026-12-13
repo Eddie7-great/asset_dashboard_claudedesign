@@ -69,6 +69,7 @@
 - **움직임은 토큰만, 진입 애니메이션은 `.is-entering` 아래에서만**(시세 갱신·필터 재렌더에는 돌지 않는다; 예외 = 결산 장 처음 들어올 때 transition `docs/rules/report.md`·알림 나타나기/닫히기·누를 때 선택 판 미끄러지기), 움직임 줄이기는 `animation:none`.
 - **클릭 요소는 진짜 `button`, 아니면 `role="button" tabindex="0"` — 인라인 `onkeydown` 금지**(Enter·Space 는 문서 위임 한 곳). index.html 에 `div onclick` 금지.
 - **반응형 폭 제약을 인라인 `style` 로 두지 않는다**(클래스 + style.css). 표는 클래스 격자 `minmax(최소,fr)`.
+- **카드·섹션 머리의 보조 글은 제목 줄에만** — 안 들어가면 cobalt.js `cbFitSubSweep`(`CB_FIT_SUBS`)이 숨기고 제목 말풍선으로. 다음 줄로 내리지 않는다(사용자 결정 2026-12-13 '빈 공간 줄이기', `docs/rules/ui-common.md`).
 - **CDN 라이브러리 사용부는 `typeof X === 'undefined'` 로 가드**, CDN 을 더하면 `vercel.json` CSP 도.
 - **UI 글자·주석·라벨은 한국어**, 표 머리글 이름은 한 벌(`docs/rules/ui-common.md`). 상위 메뉴 8개, 화면 id·`#view=` 주소·렌더 함수 이름은 바꾸지 않는다.
 - **휴대폰(≤768px)은 아래 탭 5개**, 덜어 내기는 workspace-ui.css '휴대폰 핵심만' 블록의 숨김뿐(계산은 PC 와 같다), 재무 화면은 읽기 전용(`finMobileNote`).

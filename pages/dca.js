@@ -228,7 +228,7 @@ function cbRenderDca(){
           const byKey=new Map(up.map(d=>[d.key,d])), todayKey=cbDcaDateKey(cbDcaDateAt());
           const cells=cbDcaBizDays(undefined,DCA_UP_DAYS).map(d=>({d,hit:byKey.get(cbDcaDateKey(d))}));
           return `<ol class="cb-dca-upcoming-list">${cells.map(({d,hit})=>{
-            const wd=d.getDay(), head=`<b>${d.getMonth()+1}/${d.getDate()} <span>(${WD[wd]})</span>${cbDcaDateKey(d)===todayKey?'<small>오늘</small>':''}</b>`;
+            const wd=d.getDay(), head=`<b>${d.getMonth()+1}/${d.getDate()} ${cbDcaDateKey(d)===todayKey?'<small>오늘</small>':`<span>(${WD[wd]})</span>`}</b>`;
             const cls=hit?'is-hit':'is-empty';
             return hit
               ?`<li class="${cls}" tabindex="0" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 ${hit.items.length}종목 ${cbDisp(hit.amount)}">${head}${cbDcaUpcomingItemsHtml(hit.items)}<em>${cbDisp(hit.amount)}</em></li>`

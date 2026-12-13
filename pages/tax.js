@@ -183,7 +183,7 @@ function cbTaxDeductionNotes(rows, recorded, deduction, all){
   const none=all?list.filter(r=>!has.has(r.owner)):[], plain=none.filter(r=>!r.dependent), dep=none.filter(r=>r.dependent);
   const lines=[];
   if(none.length) lines.push(`실현 기록 없는 ${[plain.length?`${plain.map(r=>cbEsc(r.owner)).join('·')} ${cbKrw(ded)}${plain.length>1?'씩':''}`:'',
-    ...dep.map(r=>`${cbEsc(r.owner)}\u00a0${cbKrw(r.cap)}(부양가족 기준까지)`)].filter(Boolean).join(' · ')}`);
+    ...dep.map(r=>`<span data-tip="부양가족 소득 기준(연 소득금액 ${cbKrw(r.cap)})까지만 셉니다 — 넘으면 다음 해 연말정산 부양가족 공제에서 빠질 수 있습니다">${cbEsc(r.owner)}\u00a0${cbKrw(r.cap)}까지</span>`)].filter(Boolean).join(' · ')}`);
   const over=list.filter(r=>r.dependent&&r.over>0);
   over.forEach(r=>lines.push(`<b style="color:var(--dn)">${cbEsc(r.owner)} 부양가족 소득 기준 ${cbKrw(r.over)} 초과</b> — 다음 해 연말정산 부양가족 공제 제외될 수 있음`));
   const rec=list.filter(r=>has.has(r.owner));

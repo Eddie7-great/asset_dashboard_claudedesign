@@ -19,7 +19,7 @@ assert.equal(ctx.plain('-₩11,119', true), true, '표 줄 안 금액 옆은 아
 assert.equal(ctx.plain('공제 적용', true), true, "표 줄 안 '공제 적용' 은 아이콘 없음");
 assert.equal(ctx.plain('기본공제', true), false, '카드 줄 안이어도 용어 이름은 ⓘ 유지');
 assert.match(style, /:not\(\.tip-plain\)::after\{content:"ⓘ"/, '.tip-plain 은 ⓘ 를 그리지 않는다(말풍선은 그대로)');
-assert.match(cobalt, /new MutationObserver\([\s\S]{0,120}cbTipIconSweep|cbTipIconSweep\(\);\s*\n\s*new MutationObserver/, '다시 그린 화면에도 판정을 건다');
+assert.match(cobalt, /new MutationObserver\([\s\S]{0,120}cbTipIconSweep|cbTipIconSweep\(\);\s*\n\s*new MutationObserver|const run = \(\) => \{[^}]*cbTipIconSweep\(\); \};\s*\n\s*run\(\);\s*\n\s*new MutationObserver/, '다시 그린 화면에도 판정을 건다');
 
 // ── 목표 한 줄(2026-12-08 사용자 결정 A안 — 예전 목표 카드 자리, 카드 때의 '한 번만 말한다'를 그대로) ──
 const card = finance.match(/function finGoalRowHtml[\s\S]*?\n\}/)[0];

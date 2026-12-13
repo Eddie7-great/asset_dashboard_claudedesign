@@ -256,7 +256,7 @@ function cbDivMapHtml(rows, nowMonth, sel){
       const c=`cb-divm-mapc${m===nowMonth?' is-now':''}${sel===m?' is-sel':sel!=null?' is-dim':''}${v>0?'':' is-none'}`;
       return v>0?`<span class="${c}" data-tip="${cbEsc(`${m+1}월 · ${nm}${showOwner&&r.owner?` · ${r.owner}`:''} · ${cbKrw(v)}`)}"><i style="--d:${D(v)}px"></i></span>`:`<span class="${c}"><i></i></span>`;
     }).join('');
-    return `<div class="cb-divm-maprow" aria-hidden="true"><span class="cb-divm-mapname" title="${cbEsc([r.title,r.ticker].filter(Boolean).join(' · '))}"><b>${cbEscWrap(nm)}</b>${showOwner&&r.owner?`<small>${cbEsc(r.owner)}</small>`:''}</span>${cells}</div>`;
+    return `<div class="cb-divm-maprow" aria-hidden="true"><span class="cb-divm-mapname" title="${cbEsc([r.title,r.ticker].filter(Boolean).join(' · '))}"><span><b>${cbEscWrap(nm)}</b>${showOwner&&r.owner?` <small>${cbEsc(r.owner)}</small>`:''}</span></span>${cells}</div>`;
   }).join('');
 }
 function cbDivPrevYear(year, nowY, ownerF, net){
