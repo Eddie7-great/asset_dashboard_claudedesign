@@ -69,7 +69,10 @@ function cbTaxSummary(list, ownerOf, ownerHints=[], when){
     const isaBase=Math.max(0,row.isaNet-isaExemption);
     const genDue=Math.round(genBase*foreignRate), isaDue=Math.round(isaBase*isaRate);
     return {...row,genBase,isaBase,genDue,isaDue,totalDue:genDue+isaDue,
-      deductionRoom:Math.max(0,foreignDeduction-row.genFgn),
+      // 남은 공제 = 아직 안 쓴 공제(한도 − 쓴 공제). 손실 본 사람의 손실은 공제가 아니라 '상계 못 하는 손실'(cbTaxBaseRows)이다 —
+      // 예전엔 한도 − 손익이라 손실 −70만인 사람이 320만으로 잡혀 '사용률 46.7%' 막대와 남은 공제가 맞지 않았다(2026-12-13).
+      deductionRoom:Math.max(0,foreignDeduction-Math.max(0,row.genFgn)),
+      lossRoom:Math.max(0,-row.genFgn),
       deductionUsed:Math.max(0,Math.min(foreignDeduction,row.genFgn))};
   });
   const total=field=>details.reduce((sum,row)=>sum+(Number(row[field])||0),0);
@@ -79,10 +82,24 @@ function cbTaxSummary(list, ownerOf, ownerHints=[], when){
     knownDue:details.filter(row=>!row.isLegacy).reduce((sum,row)=>sum+row.totalDue,0),
     genFgn:total('genFgn'),genDom:total('genDom'),genBase:total('genBase'),genDue:total('genDue'),
     isaNet:total('isaNet'),isaBase:total('isaBase'),isaDue:total('isaDue'),penNet:total('penNet'),
-    totalDue:total('totalDue'),deductionRoom:total('deductionRoom'),deductionUsed:total('deductionUsed'),
+    totalDue:total('totalDue'),deductionRoom:total('deductionRoom'),deductionUsed:total('deductionUsed'),lossRoom:total('lossRoom'),
     foreignDeduction,isaExemption,foreignRate,isaRate,
     deductionGroups:details.length
   };
+}
+// 공제·비과세 줄 → 과세표준이 위 줄들의 덧셈 뺄셈으로 맞아떨어지게(2026-12-13 계산 점검).
+// 예전엔 '기본공제 ×2 −5,000,000'(사람 수 × 한도)을 적어 '실현 6,500,000 − 5,000,000 = 과세표준 3,000,000' 처럼 줄끼리 셈이 안 맞았다
+// — 이익이 공제보다 작은 사람은 그 이익만큼만 쓰고, 한 사람의 손실은 다른 사람 이익에서 빠지지 않는다(과세표준은 사람마다 0 밑으로 안 내려감).
+// 줄 = 쓴 공제(사람마다 min(한도, 이익)) + 상계 못 하는 손실(사람마다 손실 합, 있을 때만). 과세표준 = 실현 − 쓴 공제 + 상계 못 하는 손실.
+function cbTaxBaseRows(buckets, field, cap, label, tipHead){
+  const rows=(buckets||[]).filter(r=>Number(r[field]));
+  const used=rows.map(r=>({label:r.label,v:Math.max(0,Math.min(cap,Number(r[field])||0))}));
+  const usedSum=used.reduce((t,u)=>t+u.v,0), loss=rows.reduce((t,r)=>t+Math.max(0,-(Number(r[field])||0)),0);
+  const who=used.filter(u=>u.v>0).map(u=>`${cbEsc(u.label)} ${cbKrw(u.v)}`).join(' · ');
+  const tip=`${tipHead} ${cbKrw(cap)}. 이익이 한도보다 작으면 그 이익만큼만 씁니다.${who?` 쓴 만큼: ${who}`:''}`;
+  const out=[[`<span data-tip="${tip}">${label}</span>`, '−'+cbKrw(usedSum)]];
+  if(loss>0) out.push(['<span data-tip="손익은 사람마다 따로 셉니다. 한 사람의 손실은 다른 사람의 이익에서 빠지지 않고 과세표준은 0 밑으로 내려가지 않아, 그만큼 다시 더합니다.">상계 못 하는 손실</span>', '+'+cbKrw(loss)]);
+  return out;
 }
 // ── 손실 상계 여력·소유주별 해외 기본공제(2026-11-24 사용자 결정) ──
 // 새 세율·공제는 만들지 않는다 — cbTaxSummary 의 소유주별 genFgn·genBase 와 규칙값(tax-rules.js)만 쓴다.
@@ -461,6 +478,8 @@ function cbRenderTax(){
   // 해외 일반계좌 절세 여력 — 현재 실현손익에서 기본공제까지 추가로 확정할 수 있는 순이익과
   // 보유 중인 해외 일반계좌 미실현 손실 후보를 함께 보여준다.
   const deductionRoom = taxSummary.deductionRoom;
+  // 손실 본 사람은 남은 공제에 더해 그 손실만큼 더 실현해도 세금이 없다 — 남은 공제(쓴 공제와 더해 한도가 되는 값)와 섞지 않고 말풍선에 따로.
+  const lossRoomTip = taxSummary.lossRoom>0 ? `손실 본 사람은 그 손실만큼 더 실현해도 세금이 없습니다(${taxSummary.buckets.filter(b=>b.lossRoom>0).map(b=>`${cbEsc(b.label)} ${cbKrw(b.lossRoom)}`).join(' · ')}).` : '';
   const deductionUsePct = deductionCap>0?Math.max(0,Math.min(100,taxSummary.deductionUsed/deductionCap*100)):0;
   const harvestCandidates = (pfolioData||[])
     .filter(i=>i && i.grp==='주식' && (i.qty||0)>0 && cbCls(i)!=='kr'
@@ -511,13 +530,13 @@ function cbRenderTax(){
     {quiet:genFgn===0&&genDue===0, card:{tone:CB_CLS.us.color, title:'일반 · 해외주식', sub:'양도소득세',
         heroLab:'예상 세액', hero:cbKrw(genDue), heroTone:genDue>0?'var(--dn)':'var(--lab)',
         rows:[['실현손익', (genFgn>0?'+':'')+cbKrw(genFgn), cbUpDn(genFgn)],
-          [`<span data-tip="일반적인 해외주식 양도차익에서 소유주별 연 ${cbKrw(taxSummary.foreignDeduction)} 공제${taxSummary.deductionGroups>1?` — 인별 ${cbKrw(taxSummary.foreignDeduction)} × ${taxSummary.deductionGroups}명`:''}">${taxSummary.deductionGroups>1?`기본공제 ×${taxSummary.deductionGroups}`:'기본공제'}</span>`, '−'+cbKrw(taxSummary.foreignDeduction*Math.max(1,taxSummary.deductionGroups))],
-          ['<span data-tip="소유주별 실현손익에서 각자의 기본공제를 뺀 과세표준 합계">과세표준</span>', cbKrw(genBase)],
+          ...cbTaxBaseRows(taxSummary.buckets,'genFgn',taxSummary.foreignDeduction,'기본공제',`일반적인 해외주식 양도차익에서 소유주별 연 ${cbKrw(taxSummary.foreignDeduction)} 공제`),
+          [`<span data-tip="소유주별 실현손익에서 각자의 기본공제를 뺀 과세표준 합계${String(year)==='2026'?' · 2026년 한시 국내시장복귀계좌(RIA) 공제와 환헤지 상품 공제는 넣지 않았습니다 — 해당되면 실제 세금은 이보다 적습니다':''}">과세표준</span>`, cbKrw(genBase)],
           ['<span data-tip="양도소득세 20% + 지방소득세 2%">세율</span>', pct(taxSummary.foreignRate)]]}},
     {quiet:!(deductionUsePct>0)&&!(harvest.loss>0), card:{tone:'var(--warn)', title:'해외 기본공제', sub:'사용률 · 손실 상계 여력',
         heroLab:'공제 사용률', hero:`${deductionUsePct.toFixed(1)}%`, heroTone:'var(--warn-tx)',
         bar:deductionUsePct,
-        rows:[[dedNotes.tip?`<span data-tip="사람마다 따로라 가족끼리 나눠 쓸 수 없습니다 — ${cbEsc(dedNotes.tip)}">남은 공제</span>`:'남은 공제', cbKrw(deductionRoom)],
+        rows:[[(dedNotes.tip||lossRoomTip)?`<span data-tip="${[dedNotes.tip?`사람마다 따로라 가족끼리 나눠 쓸 수 없습니다 — ${cbEsc(dedNotes.tip)}`:'',lossRoomTip].filter(Boolean).join(' ')}">남은 공제</span>`:'남은 공제', cbKrw(deductionRoom)],
           [`<span data-tip="해외 일반계좌 종목의 지금 평가손실입니다(${harvest.count}종목). 같은 해에 팔아 손실을 확정하면 그 사람의 해외 실현이익과 상계됩니다.">평가손실</span>`, harvest.loss>0?'−'+cbKrw(harvest.loss):cbKrw(0), harvest.loss>0?'color:var(--dn)':'color:var(--lab)'],
           ['<span data-tip="연말 전에 평가손실 종목을 팔면 줄일 수 있는 세금의 최대치 — 소유주마다 \'손실\'과 \'공제를 넘은 과세표준\' 중 작은 쪽 × 세율. 같은 사람끼리만 상계됩니다.">줄일 세금</span>', harvest.save>0?'최대 '+cbKrw(harvest.save):'—', harvest.save>0?'color:var(--up)':'color:var(--lab)']],
         note:[harvest.loss>0&&!(harvest.save>0)?'공제 안이라 팔아도 줄어드는 세금 없음':'', depRoomNote, ...dedNotes.lines].filter(Boolean).join('<br>')}},
@@ -529,8 +548,8 @@ function cbRenderTax(){
           [`<span data-tip="코스닥 증권거래세 ${pct(kosdaqTotalRate)} (농어촌특별세 없음)">코스닥 거래세</span>`, pct(kosdaqTotalRate)]]}},
     {quiet:isaNet===0, card:{tone:'var(--acct-isa)', title:'ISA 계좌', sub:'만기 정산 전 연간 참고',
         heroLab:'연간 현금흐름 참고세액', hero:cbKrw(isaDue), heroTone:isaDue>0?'var(--dn)':'var(--lab)',
-        rows:[['<span data-tip="이 화면에 입력한 ISA 계좌의 올해 실현손익 합계">순소득</span>', (isaNet>0?'+':'')+cbKrw(isaNet), cbUpDn(isaNet)],
-          [`<span data-tip="일반형 비과세 한도 ${cbKrw(taxSummary.isaExemption)}는 계좌 유지기간 전체 순소득에 한 번 적용됩니다. 여기서는 연간 참고 가정입니다.${taxSummary.deductionGroups>1?` 인별 ${cbKrw(taxSummary.isaExemption)} × ${taxSummary.deductionGroups}명.`:''}">${taxSummary.deductionGroups>1?`비과세 ×${taxSummary.deductionGroups}`:'비과세 가정'}</span>`, '−'+cbKrw(taxSummary.isaExemption*Math.max(1,taxSummary.deductionGroups))],
+        rows:[['<span data-tip="이 화면에 입력한 ISA 계좌의 올해 실현손익 합계. 국내 상장주식·국내주식형 ETF 매매차익은 ISA 과세 소득이 아니라, 그 이익이 섞여 있으면 실제 세금은 이보다 적습니다">순소득</span>', (isaNet>0?'+':'')+cbKrw(isaNet), cbUpDn(isaNet)],
+          ...cbTaxBaseRows(taxSummary.buckets,'isaNet',taxSummary.isaExemption,'비과세 가정',`일반형 비과세 한도 ${cbKrw(taxSummary.isaExemption)}는 계좌 유지기간 전체 순소득에 한 번 적용됩니다. 여기서는 연간 참고 가정입니다. 소유주별`),
           ['과세표준', cbKrw(isaBase)],
           ['<span data-tip="분리과세 9% + 지방소득세 0.9%">참고율</span>', pct(taxSummary.isaRate)]]}},
     {quiet:penNet===0, card:{tone:'var(--acct-pen)', title:'연금저축 계좌', sub:'과세이연',

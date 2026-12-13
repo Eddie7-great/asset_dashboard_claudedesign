@@ -47,7 +47,7 @@ assert.ok(divoBase < ws.indexOf('  .cb-divo-list{grid-template-columns:1fr}'), '
 assert.match(script, /const colCls=\['broker','acc','name','dca','qty','avg','cur','val','pl','pct','act'\];/, '칸 이름은 % 폭 배열과 같은 순서');
 assert.match(script, /<col class="hc-own" style="width:5\.5%">/);
 assert.match(script, /`<col class="hc-\$\{colCls\[k\]\}" style="width:\$\{w\}">`/);
-const HC = { own: 70, broker: 84, acc: 74, dca: 76, qty: 56, avg: 86, cur: 92, val: 96, pl: 100, pct: 60, act: 56 };   // 수량 56·평가손익 100(2026-12-12 '1,200 주'·1억 넘는 손익)
+const HC = { own: 70, broker: 84, acc: 74, dca: 76, qty: 62, avg: 86, cur: 92, val: 96, pl: 100, pct: 60, act: 56 };   // 수량 62·평가손익 100(2026-12-12 '1,200 주'·1억 넘는 손익, 2026-12-13 다섯 자리 '12,000 주')
 const hcBlock = ws.slice(ws.indexOf('@media(min-width:769px) and (max-width:1365px){'));
 const sideBlock = ws.slice(ws.indexOf('@media(min-width:1101px){\n  body:has(#add-modal.active) #view-holdings .pt-table td'));
 for (const [k, w] of Object.entries(HC)) {

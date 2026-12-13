@@ -158,7 +158,9 @@ function cbDisp(vKrw){
   return (v<0?'-':'') + curSymbol(c) + Math.abs(Math.round(v)).toLocaleString(c==='USD'?'en-US':'ko-KR');
 }
 function cbSignDisp(vKrw){ return (Math.round(vKrw)>0?'+':'') + cbDisp(vKrw); }
-function cbKrw(n){ return (n<0?'-':'') + '₩' + Math.abs(Math.round(n)).toLocaleString('ko-KR'); }
+// 음수는 빼기 기호 '−'(U+2212) — 보유 표·세금 카드의 '−₩' 와 같은 글자(2026-12-13: 같은 카드에 '-₩300,000' 과 '−₩3,500,000' 이 섞였다).
+// 반올림한 값으로 부호를 정한다 — −0.3 이 '−₩0' 이 되지 않게.
+function cbKrw(n){ const r=Math.round(n); return (r<0?'−':'') + '₩' + Math.abs(r).toLocaleString('ko-KR'); }
 // 소수 둘째 자리는 1% 미만만(오늘 변동 +0.42% 같은 작은 값) — 예전엔 10% 미만이 모두 두 자리라 같은 열에서 +12.8% 옆에 +8.08% 가 섞였다(2026-12-10 전면 검수)
 function cbPct(r){ return (r>=0?'+':'') + (r*100).toFixed(Math.abs(r)<0.01?2:1) + '%'; }
 // 통화 기호·소수 자릿수는 script.js 의 CURRENCY_META 하나만 따른다.
@@ -1504,7 +1506,8 @@ function cbDashTrendSvg(pts, fitW){
   const vs=pts.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs);
   const span=(mx-mn)||Math.max(Math.abs(mx)*0.02,10000);
   const step=cbNiceStep(span*1.25/4);
-  const lo=Math.floor((mn-span*0.1)/step)*step, hi=Math.ceil((mx+span*0.1)/step)*step;
+  // 투자자산은 음수가 없다 — 기록이 크게 뛴 기간(처음 한꺼번에 등록한 날 등)엔 아래 여백이 0 밑으로 내려가 '−50억' 눈금이 생겼다(2026-12-13)
+  const lo=Math.max(mn>=0?0:-Infinity,Math.floor((mn-span*0.1)/step)*step), hi=Math.ceil((mx+span*0.1)/step)*step;
   const ticks=cbAxisTicks(lo,hi,step), pl=cbAmtAxisPad(ticks,CB_LINE_PAD.l);
   const X=k=>pl+(pts.length>1?k/(pts.length-1):0)*(W-pl-pr), Y=v=>pt+(hi-v)/((hi-lo)||1)*(H-pt-pb);
   const line=pts.map((p,k)=>(k?'L':'M')+X(k).toFixed(1)+','+Y(p.v).toFixed(1)).join('');
