@@ -164,7 +164,7 @@ function retChartSvg(r,retireAge){
   const ticks=cbAmtGridSvg(tickVals, y, L, W-R);
   const ages=[0,ri,pts.length-1].filter((v,i,a)=>v>=0&&a.indexOf(v)===i).map(i=>`<text x="${x(i).toFixed(1)}" y="${H-7}" text-anchor="${i===0?'start':i===pts.length-1?'end':'middle'}" font-size="12" style="fill:var(--lab)">${pts[i].age}세${i===ri?' 은퇴':''}</text>`).join('');
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="나이별 자산 추정. ${pts[0].age}세 ${cbDisp(pts[0].bal)}에서 ${retireAge}세 ${cbDisp(r.fv)}까지 늘고 ${pts[pts.length-1].age}세에 모두 쓰는 가정">
-    ${ticks}<path d="${line} L${x(pts.length-1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" style="fill:var(--acc)" fill-opacity=".10"></path>
+    ${ticks}<path class="sim-ret-area" d="${line} L${x(pts.length-1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z" style="fill:var(--acc)" fill-opacity=".10"></path>
     <path d="${line}" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linejoin="round"></path>
     ${ri>0?`<line x1="${x(ri).toFixed(1)}" x2="${x(ri).toFixed(1)}" y1="${T}" y2="${H-B}" style="stroke:var(--bd2)" stroke-dasharray="3 3"></line><circle cx="${x(ri).toFixed(1)}" cy="${y(pts[ri].bal).toFixed(1)}" r="4" style="fill:var(--acc);stroke:var(--panelSolid)" stroke-width="2"></circle>`:''}
     ${ages}</svg>`;

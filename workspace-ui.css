@@ -3051,6 +3051,25 @@ details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
   .mtl-sum{margin-left:0}
   .mtl .fin-newmoney{display:none}
 }
+/* ===== 물 움직임(2026-12-13 사용자 결정 — '꾸물꾸물' 시안 C 빼고 전부, 같은 모양 그림은 다른 화면도 같게) — pages/liquid.js =====
+   채움 막대(목표·한도 대비 얼마나 찼나)는 유리관: 둥근 관(--tube-h) + 위 빛줄, 물은 끝이 평평하고 위쪽에 옅은 빛 띠.
+   움직임은 JS 가 clip-path 로만 한다(들어올 때 한 번·줄에 마우스) — 멈춘 모양은 이 CSS 그대로. 물이 맡은 그림의 원래 등장 움직임은 .lq-on 으로 끈다. */
+.lq-on{animation:none!important}
+.fin-goal-row-pct>.fin-meter,.fin-mc-track,.cb-tax-deduction-track,.cb-tax-ts-bar,.cb-gift-sum-bar{position:relative;height:var(--tube-h);border-radius:calc(var(--tube-h)/2);background:var(--tube-bg);box-shadow:inset 0 0 0 1px var(--bd);overflow:hidden}
+.fin-goal-row-pct>.fin-meter::after,.fin-mc-track::after,.cb-tax-deduction-track::after,.cb-tax-ts-bar::after,.cb-gift-sum-bar::after{content:'';position:absolute;z-index:2;left:calc(var(--tube-h)/2);right:calc(var(--tube-h)/2);top:2px;height:1px;border-radius:1px;background:var(--glass-side);pointer-events:none}
+.fin-goal-row-pct>.fin-meter>i,.fin-mc-track>i,.cb-tax-deduction-track>span{position:relative;border-radius:0}
+.cb-tax-ts-bar>i,.cb-gift-sum-bar>i{border-radius:0}
+.fin-goal-row-pct>.fin-meter>i::after,.fin-mc-track>i::after,.cb-tax-deduction-track>span::after,.cb-tax-ts-bar>i::after,.cb-gift-sum-bar>i.is-used::after{content:'';position:absolute;left:0;right:0;top:22%;height:16%;background:var(--liq-sheen);pointer-events:none}
+.cb-gift-sum-bar>.is-limit{top:0;bottom:0;z-index:3}
+.cb-tax-ts-bar>em{z-index:3}
+/* 로딩 화면 막대 셋 = 유리관 속 물. 움직임 줄이기면 .is-liquid 가 붙지 않아 원래 막대(scaleY)가 그대로 자란다 */
+.boot-mark.is-liquid rect[class^="boot-bar"]{display:none}
+.boot-mark .boot-tube{fill:color-mix(in srgb,var(--kpi-hi-tx) 14%,transparent);stroke:color-mix(in srgb,var(--kpi-hi-tx) 34%,transparent);stroke-width:.22}
+.boot-mark .boot-water{fill:var(--kpi-hi-tx)}
+.boot-mark .boot-water.is-last{fill:var(--login-mark-bar)}
+.boot-mark .boot-sheen{fill:none;stroke:color-mix(in srgb,var(--kpi-hi-tx) 55%,transparent);stroke-width:.32;stroke-linecap:round}
+.boot-mark .boot-bub{fill:color-mix(in srgb,var(--kpi-hi-tx) 60%,transparent)}
+
 /* ===== 리퀴드 글래스(2026-11-24 도입, 2026-11-25 사용자 결정으로 진짜 반투명으로 강화) =====
    카드 = 대각선 빛 반사(--glass-sheen) + 색 없는 반투명 바탕(--glass) + 뒤 흐림(--glass-blur) + 윗변·왼변 빛줄(--glass-hi·--glass-side)
    + 아랫변 선(--glass-rim) + 위 안쪽 빛(--glass-glow) + 두 겹 그림자(--glass-shadow).
