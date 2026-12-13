@@ -222,6 +222,47 @@ function cbTaxHarvestCardHtml(harvestRows, scope){
 function cbTaxSellRowHtml(harvestRows, sellHtml, scope){
   return `<div class="cb-tax-sell-row">${cbTaxHarvestCardHtml(harvestRows, scope)}${sellHtml||''}</div>`;
 }
+// 공제 안에서 이익 실현 후보(2026-12-13 시안 2 채택) — 손실 상계 후보의 거울: 해외 일반계좌 평가이익 종목을 사람마다
+// 남은 공제(ownerDedRows.room — 자녀1 은 부양가족 소득 기준까지, cbTaxOwnerDeductionRows 가 이미 계산) 안에서 팔 수 있는 주수로 적는다.
+// 주당 이익은 매수 평균 환율(avgFx)이 있으면 그 환율로 원가를 재고, 없으면 오늘 환율(cbGainKRW 와 같은 값)이다.
+// 같은 사람의 후보끼리는 남은 공제를 나눠 쓰므로 줄마다 '이 종목만 판다면'의 최대치다(합치지 않는다).
+// 소유주는 사람 줄(이름 · 남은 공제)이 머리라 종목 줄마다 다시 적지 않는다(같은 이름 두 번 — 2026-12-13 병합 전 점검).
+function cbTaxGainUnitKRW(i){
+  const qty=Number(i&&i.qty)||0; if(!(qty>0)) return 0;
+  const rate=cbRate(i.cur), fx=Number(i.avgFx)>0?Number(i.avgFx):rate;
+  const unit=(Number(i.curP)||0)*rate-(Number(i.avgP)||0)*fx;
+  return Number.isFinite(unit)?unit:0;
+}
+function cbTaxGainRows(ownerDedRows, items, owner){
+  const roomBy=new Map((ownerDedRows||[]).map(r=>[r.owner,{room:Math.max(0,Number(r.room)||0),dependent:!!r.dependent}]));
+  const byOwner=new Map();
+  (items||[]).filter(i=>i && i.grp==='주식' && (i.qty||0)>0 && cbCls(i)!=='kr' && !i.costUnknown
+      && (i.acc||'일반')==='일반' && (owner==='전체' || i.owner===owner) && roomBy.has(i.owner))
+    .forEach(i=>{
+      const unit=cbTaxGainUnitKRW(i); if(!(unit>0)) return;
+      const qty=Number(i.qty)||0, room=roomBy.get(i.owner).room;
+      const sellQty=Math.min(qty, Math.floor(room/unit));
+      if(!byOwner.has(i.owner)) byOwner.set(i.owner,[]);
+      byOwner.get(i.owner).push({i, gain:Math.round(unit*qty), sellQty, all:sellQty>=qty, sellGain:Math.round(unit*sellQty), fxKnown:Number(i.avgFx)>0});
+    });
+  return OWNERS.filter(o=>byOwner.has(o)).map(o=>({owner:o, ...roomBy.get(o), rows:byOwner.get(o).sort((a,b)=>b.gain-a.gain)}));
+}
+function cbTaxGainCardHtml(groups, scope){
+  const list=groups||[];
+  const fxNote=list.some(g=>g.rows.some(x=>!x.fxKnown));
+  return `<div class="cb-panel cb-tax-harvest cb-tax-gain${list.length?'':' is-empty'}">
+        <div class="cb-tax-sell-head"><span class="cb-panel-title"><span data-tip="해외 일반계좌 종목 중 지금 평가이익인 것입니다. 사람마다 올해 남은 기본공제 안에서 팔아 이익을 확정하면 양도세가 없습니다. 자녀1 은 부양가족 소득 기준까지만 셉니다.">공제 안에서 이익 실현 후보</span> <span class="cb-tax-sell-scope">· ${cbEsc(scope)}</span></span></div>
+        ${list.length?`<p class="cb-tax-sell-sub">해외 일반계좌 · 남은 공제 안에서 팔 수 있는 최대 · 종목마다 '이것만 판다면'</p>
+        <div class="cb-tax-hv-head" aria-hidden="true"><span>종목</span><span class="r">평가이익</span><span class="r">공제 안 최대</span></div>
+        <div class="cb-tax-hv-list">${list.map(g=>`<div class="cb-tax-gain-owner">${cbEsc(g.owner)} · 남은 공제 <b class="cb-num">${cbKrw(g.room)}</b>${g.dependent?' <span class="cb-tax-gain-dep">부양가족 기준</span>':''}</div>${g.room>0?g.rows.map(x=>`<div class="cb-tax-hv-row">
+            <span class="cb-tax-hv-name" data-overflow-tip="${cbEsc(x.i.name||x.i.tkr)}" data-overflow-watch>${cbFlagCell({cls:cbCls(x.i),i:x.i},22,13)}${cbEsc(x.i.name||x.i.tkr)}</span>
+            <b class="cb-num r" style="color:var(--up)">+${cbKrw(x.gain)}</b>
+            ${x.sellQty>0?`<span class="cb-num r">${x.all?'전량 ':''}${x.sellQty.toLocaleString('ko-KR')}주${x.all?'':` · 이익 ${cbKrw(x.sellGain)}`}</span>`:`<span class="r cb-tax-hv-zero" data-tip="한 주의 이익이 남은 공제보다 커서 공제 안에서는 한 주도 팔 수 없습니다">—</span>`}
+          </div>`).join(''):'<p class="cb-tax-hv-empty">남은 공제가 없습니다.</p>'}`).join('')}</div>
+        <p class="cb-tax-gain-note">같은 사람의 후보는 남은 공제를 나눠 씁니다 · 연말 매도가 올해로 잡히는 결제일은 증권사에서 확인하세요${fxNote?' · 매수 환율을 적지 않은 종목은 오늘 환율로 계산':''}</p>`
+        :'<p class="cb-tax-hv-empty">지금 평가이익인 해외 일반계좌 종목이 없습니다.</p>'}
+      </div>`;
+}
 function cbNiceStep(raw){
   raw = Math.max(raw||1, 1);
   const p = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -625,7 +666,7 @@ function cbRenderTax(){
             <div class="cb-tax-hist-row">
               <span style="color:var(--mut)">${parseInt(String(t.month).split('-')[1]||'0')}월</span>
               <span>${cbOwnerTag(ownerOf(t))}</span>
-              <span style="font-weight:800;color:${t.category==='domestic'?'var(--tx)':'var(--warn-tx)'}">${t.category==='domestic'?'국내':'해외'}</span>
+              <span class="cb-tax-mkt"><i style="background:${t.category==='domestic'?CB_CLS.kr.color:CB_CLS.us.color}" aria-hidden="true"></i>${t.category==='domestic'?'국내':'해외'}</span>
               <span style="color:var(--mut)">${cbEsc(cbTaxAcctOf(t))}</span>
               <span><span class="cb-tax-treatment is-${treatment.tone}" data-tip="${cbEsc(treatment.tip)}">${cbEsc(treatment.label)}</span></span>
               <span class="cb-tax-memo-cell" data-overflow-tip="${cbEsc(t.memo||'')}" data-overflow-watch>${cbEsc(t.memo||'—')}</span>
@@ -640,6 +681,7 @@ function cbRenderTax(){
         </div></div>
       </div>
     </div>
+    ${isCurYear?`<div class="cb-tax-sell-row cb-tax-gain-row">${cbTaxGainCardHtml(cbTaxGainRows(ownerDedRows, pfolioData, _cbTaxOwner), _cbTaxOwner==='전체'?'가구 전체':_cbTaxOwner)}</div>`:''}
     ${isCurYear?cbTaxSellRowHtml(harvestRows, typeof mtlTaxSellHtml==='function'?mtlTaxSellHtml(_cbTaxOwner==='전체'?null:_cbTaxOwner):'', _cbTaxOwner==='전체'?'가구 전체':_cbTaxOwner):''}
     <!-- 연말 절세 체크는 실현손익 카드들 아래(2026-12-10 사용자 결정 '실현손익과 관련한걸 먼저') -->
     ${cbTaxSavingPanelHtml(year)}

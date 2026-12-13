@@ -755,11 +755,11 @@ function reportCoverStats(cur,prev,adjacent,ownerF,todayKey,live,split){
 // 연간 표지 핵심 숫자(2026-11-23) — 월간 표지(reportCoverStats)와 같은 방식으로 뒤 장의 값만 꺼낸다:
 // 연말(오늘) 투자자산 = last.v, 연초 대비 = last.v - start.v('한 해 동안 얼마나 늘었나' 장과 같은 두 점),
 // 올해 배당 = reportDividendYear 의 12달 합(끝난 달 기록 + 남은 달 예상, 배당 장과 같은 값), 실현손익 = reportRealizedYear.
-// 올해 배당 한 칸(연간 표지·한 장 요약이 같이 쓴다) — 12달 합(끝난 달 기록 + 남은 달 예상), 값이 하나도 없으면 null.
+// 'YYYY년 배당 · 세후' 한 칸(연간 표지·한 장 요약이 같이 쓴다 — 2026-12-13 시안 3-c: 지난해를 봐도 맞고 세후임을 밝힌다) — 12달 합(끝난 달 기록 + 남은 달 예상), 값이 하나도 없으면 null.
 function reportYearDivCell(year,ownerF,todayKey){
   const vals=reportDividendYear(year,ownerF,todayKey).months.filter(m=>m.v!=null); if(!vals.length) return null;
   const est=vals.some(m=>m.kind==='est'), rec=vals.some(m=>m.kind==='rec');
-  return {v:vals.reduce((t,m)=>t+(Number(m.v)||0),0),label:est&&!rec?'올해 배당(예상)':'올해 배당',sub:est&&rec?'기록 + 남은 달 예상':(est?'세후 추정':'현금 흐름 기록')};
+  return {v:vals.reduce((t,m)=>t+(Number(m.v)||0),0),label:`${year}년 배당${est&&!rec?'(예상)':''} · 세후`,sub:est&&rec?'기록 + 남은 달 예상':(est?'세후 추정':'현금 흐름 기록')};
 }
 function reportYearCoverStats(year,start,last,base,ongoing,ownerF,todayKey,split){
   const cell=(k,v,sub,style)=>`<div><small>${k}</small><b class="cb-num"${style?` style="${style}"`:''}>${v}</b>${sub?`<em>${sub}</em>`:''}</div>`;
