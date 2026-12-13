@@ -33,6 +33,7 @@ function cagr(end: number | null, start: number | null, years: number): number |
 
 export type FmpRaw = {
   incomeA?: any; incomeQ?: any; balanceA?: any; cashflowA?: any; cashflowQ?: any; ratiosA?: any; quote?: any;
+  failed?: string[];   // fmpFetchRaw 에서 받지 못한 갈래
 };
 
 // 재무 — pages/minervini.js 의 trdQuality·trdPrice·trdGraham 이 읽는 모양.
@@ -131,10 +132,14 @@ export async function fmpGet(path: string, params: Record<string, string | numbe
   } finally { clearTimeout(timer); }
 }
 
+// 일곱 갈래 중 일부만 실패하면(요금제 밖 항목·한 번 끊김) 받은 것만으로 채우고 빈 칸은 판정 보류로 둔다 — 예전에는 Promise.all 이라
+// 하나만 실패해도 재무·실적 전부가 한 시간 실패로 캐시됐다. 모두 실패하면 첫 오류를 그대로 던진다(키 없음·요금제 밖 종목 판정 유지).
+// failed = 실패한 갈래 이름 — fmpBundle 이 짧게(FMP_TTL_FAIL) 캐시해 곧 다시 받는다.
+const FMP_PARTS = ['incomeA', 'incomeQ', 'balanceA', 'cashflowA', 'cashflowQ', 'ratiosA', 'quote'] as const;
 export async function fmpFetchRaw(tkr: string, fetchImpl: typeof fetch = fetch): Promise<FmpRaw> {
   const symbol = fmpSymbol(tkr), L = FMP_LIMIT;
   const call = (path: string, extra: Record<string, string | number>) => fmpGet(path, { symbol, ...extra }, fetchImpl);
-  const [incomeA, incomeQ, balanceA, cashflowA, cashflowQ, ratiosA, quote] = await Promise.all([
+  const settled = await Promise.allSettled([
     call('income-statement', { period: 'annual', limit: L }),
     call('income-statement', { period: 'quarter', limit: L }),
     call('balance-sheet-statement', { period: 'annual', limit: 1 }),
@@ -143,7 +148,10 @@ export async function fmpFetchRaw(tkr: string, fetchImpl: typeof fetch = fetch):
     call('ratios', { period: 'annual', limit: L }),
     call('quote-short', {}),
   ]);
-  return { incomeA, incomeQ, balanceA, cashflowA, cashflowQ, ratiosA, quote };
+  if (settled.every(r => r.status === 'rejected')) throw (settled[0] as PromiseRejectedResult).reason;
+  const raw: FmpRaw = { failed: [] };
+  settled.forEach((r, i) => { if (r.status === 'fulfilled') raw[FMP_PARTS[i]] = r.value; else raw.failed!.push(FMP_PARTS[i]); });
+  return raw;
 }
 
 // ── KV(Upstash) — api/macro.ts 와 같은 방식, 서버만 쓰는 키 ──
@@ -173,16 +181,17 @@ export async function fmpBundle(tkr: string, fetchImpl: typeof fetch = fetch): P
       const cached = await kvCommand(['GET', key], fetchImpl);
       if (typeof cached === 'string' && cached) { const c = JSON.parse(cached); if (c && c.fundamentals && c.earnings) return c; }
     } catch { /* 캐시가 없거나 KV 장애 — 바로 받는다 */ }
-    let bundle: FmpBundle;
+    let bundle: FmpBundle, partial = false;
     try {
       const raw = await fmpFetchRaw(tkr, fetchImpl);
+      partial = !!(raw.failed && raw.failed.length);
       bundle = { fundamentals: fmpFundamentals(raw), earnings: fmpEarnings(raw) };
     } catch (e: any) {
       const err = String((e && e.message) || 'fmp_fetch_failed');
       bundle = { fundamentals: { success: false, error: err }, earnings: { success: false, error: err } };
       if (err === 'fmp_not_configured') return bundle;   // 키가 없으면 캐시하지 않는다 — 키를 넣는 즉시 동작
     }
-    const ok = bundle.fundamentals.success || bundle.earnings.success;
+    const ok = (bundle.fundamentals.success || bundle.earnings.success) && !partial;
     try { await kvCommand(['SET', key, JSON.stringify(bundle), 'EX', ok ? FMP_TTL_OK : FMP_TTL_FAIL], fetchImpl); } catch { /* 캐시 실패는 응답에 영향 없음 */ }
     return bundle;
   })();

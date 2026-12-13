@@ -321,7 +321,7 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
   .pro-h-r{flex-wrap:wrap}
   /* 성과 '기간별 수익률·최대 낙폭 표' — 막대 칸 최소 폭을 140 → 70px 로 줄이고(900px 창까지 한 번에 보인다), 그래도 안 들어가면 표 안에서 옆으로 민다.
      예전엔 오른쪽 칸(S&P 500 대비·MDD)이 잘려 안 보였다 */
-  .cb-perf-detail-head,.cb-perf-detail-row{grid-template-columns:minmax(80px,110px) minmax(70px,2fr) repeat(6,minmax(46px,1fr)) minmax(72px,1fr) minmax(52px,.9fr);min-width:min-content}
+  .cb-perf-detail-head,.cb-perf-detail-row{grid-template-columns:minmax(80px,110px) minmax(70px,2fr) repeat(6,minmax(46px,1fr)) minmax(72px,1fr) minmax(58px,.9fr);min-width:min-content}
   .cb-perf-detail-table{overflow-x:auto}
 }
 /* 900px 아래 좁은 PC 창 — 리스크 'ETF 속 종목 포함 집중도' 막대 최소 폭을 줄여 '직접/ETF' 칸이 카드 밖으로 밀리지 않게,
@@ -1835,7 +1835,7 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .cb-perf-detail-head>.cb-perf-bar-head{text-align:center}
 @media(max-width:768px){
   .cb-perf-detail-head>.cb-perf-bar-head,.cb-perf-detail-row>.cb-perf-bar{display:none}
-  .cb-perf-detail-head,.cb-perf-detail-row{grid-template-columns:minmax(66px,84px) repeat(6,minmax(34px,1fr)) minmax(56px,1fr) minmax(42px,.82fr)}
+  .cb-perf-detail-head,.cb-perf-detail-row{grid-template-columns:minmax(66px,84px) repeat(6,minmax(34px,1fr)) minmax(56px,1fr) minmax(54px,.82fr)} /* 마지막 칸 54px — 머리글 '최대 낙폭'(12px 네 자, 예전 'MDD') 이 옆 칸으로 넘치지 않게(2026-12-13) */
 }
 /* 리스크 게이지: 구간 색을 진하게 하고(양호·주의·위험이 한눈에 갈리게) 현재 값 위치에 위아래로 튀어나온 눈금을 단다.
    눈금이 막대 밖으로 나오도록 overflow 를 풀고, 양 끝 구간의 모서리는 직접 둥글린다. 높이는 --bar-h 그대로. */

@@ -127,6 +127,8 @@ const makeEnv = () => {
     calls.push(x.pathname.split('/').pop() + ':' + (x.searchParams.get('period') || '') + ':' + x.searchParams.get('symbol'))
     const sym = x.searchParams.get('symbol')
     if (sym === 'SCHD') return { ok: true, json: async () => ({ 'Error Message': 'Premium Query Parameter' }) }
+    // AMD: 비율(ratios)만 요금제 밖 — 나머지 여섯 갈래로 채운다(2026-12-13 점검: 예전에는 전부 실패)
+    if (sym === 'AMD' && x.pathname.endsWith('/ratios')) return { ok: true, json: async () => ({ 'Error Message': 'Premium Query Parameter' }) }
     const map = { 'income-statement:annual': incomeA, 'income-statement:quarter': incomeQ, 'balance-sheet-statement:annual': balanceA, 'cash-flow-statement:annual': cashflowA, 'cash-flow-statement:quarter': cashflowQ, 'ratios:annual': ratiosA, 'quote-short:': quote }
     return { ok: true, json: async () => map[x.pathname.split('/').pop() + ':' + (x.searchParams.get('period') || '')] }
   }
@@ -182,6 +184,16 @@ process.env.FMP_API_KEY = KEY
   assert.equal(rs.body.error, 'fmp_denied')
   assert.ok(!JSON.stringify(rs.body).includes(KEY))
   assert.equal(env.kv.get('ttl:fmp:v1:SCHD'), F.FMP_TTL_FAIL)
+  // 한 갈래만 실패 → 받은 것으로 채우고(재무·실적 성공), 빈 칸(PER 5년 중앙)은 null, 곧 다시 받도록 짧게 캐시
+  const [af, ae] = [await call(h, { type: 'fundamentals', tkr: 'AMD' }), await call(h, { type: 'earnings', tkr: 'AMD' })]
+  assert.equal(ae.body.success, true, '실적은 손익 분기 자료로 나온다')
+  assert.equal(env.kv.get('ttl:fmp:v1:AMD'), F.FMP_TTL_FAIL, '일부 실패는 한 시간만 캐시')
+  const amdRaw = await F.fmpFetchRaw('AMD', env.fetchImpl)
+  assert.deepEqual(J(amdRaw.failed), ['ratiosA'])
+  const amdF = F.fmpFundamentals(amdRaw)
+  assert.equal(amdF.success, true, '비율이 없어도 재무는 성공')
+  assert.equal(amdF.peMed5y, null, '못 받은 비율 칸은 지어내지 않는다')
+  if (af.body.source === 'FMP') assert.equal(af.body.success, true)
 }
 // 네트워크 오류 문구에 주소(키)가 섞이지 않는다
 await assert.rejects(F.fmpGet('ratios', { symbol: 'X' }, async u => { throw new Error('connect failed ' + u) }), e => e.message === 'fmp_fetch_failed')

@@ -106,6 +106,11 @@ const near = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg
   assert.deepEqual(plain(res.byOwner).map(o => [o.owner, Math.round(o.after)]), [['본인', 1_710_000], ['아내', 1_500_000], ['자녀1', 800_000], ['아버지', 785_000]], '소유주 순서 고정')
   assert.deepEqual(plain(res.byCls).map(b => [b.cls, Math.round(b.before), Math.round(b.after)]),
     [['us', 3_500_000, 2_295_000], ['kr', 2_500_000, 2_000_000], ['cash', 500_000, 500_000]], '자산군 막대도 실제 투자 국가로 나눈 몫')
+  // 환율 칸은 달러만이 아니라 엔·외화 현금에도 곱하므로 이름이 '원/외화'(2026-12-13 점검 — 예전 '원/달러')
+  const jp = ctx.cbStressRun([{ owner: '본인', grp: '주식', cls: 'jp', cur: 'USD', qty: 10, curP: 100 }], { us: 0, kr: 0, jp: 0, crypto: 0, gold: 0, fx: 10 })
+  assert.equal(Math.round(jp.after), 1_100_000, '일본 몫도 환율 가정을 받는다')
+  assert.match(cobalt, /\['fx','원\/외화 환율'\]\]/)
+  assert.doesNotMatch(cobalt.match(/function cbStressCardHtml\(\)\{[\s\S]*?\n\}/)[0], /1달러가/, '설명도 달러만 말하지 않는다')
 }
 
 // ── 진짜 수익률(시간가중): 입금 절반을 기초에 더해 나눈 월 수익률을 이어 곱한다 ──

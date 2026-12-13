@@ -41,7 +41,7 @@ assert.match(style, /#cf-detail-table th:last-child,#cf-detail-table td:last-chi
 assert.match(style, /#cf-fixed-table th:last-child,#cf-fixed-table td\.cf-fixed-actions\{text-align:center\}/, "고정비 '관리' 가운데")
 
 // 성과 기간별 표 'S&P 500 대비' — 칸 최소 72px(머리글 약 71px 보다 좁으면 칸 밖으로 나가 값 끝선과 어긋난다)
-assert.match(style, /\.cb-perf-detail-row\{display:grid;grid-template-columns:minmax\(80px,110px\) minmax\(140px,2fr\) repeat\(6,minmax\(46px,1fr\)\) minmax\(72px,1fr\) minmax\(52px,\.9fr\)/, "성과 'S&P 500 대비' 칸 최소 72px")
+assert.match(style, /\.cb-perf-detail-row\{display:grid;grid-template-columns:minmax\(80px,110px\) minmax\(140px,2fr\) repeat\(6,minmax\(46px,1fr\)\) minmax\(72px,1fr\) minmax\(58px,\.9fr\)/, "성과 'S&P 500 대비' 칸 최소 72px")
 
 assert.match(style, /\.cb-perf-value\.is-active\{padding:2px 5px;margin:0 -5px;/, '고른 기간 바탕 상자는 칸 틈으로 번지고 숫자 끝은 머리글과 같은 선')
 

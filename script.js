@@ -923,6 +923,19 @@ async function _jsBenchmarkFallback(tickersWithWeights) {
   return out;
 }
 
+// '가구 전체' 성과 선 — 소유주별 누적 수익률(%)을 평가액 가중 평균. 날마다 그날 값이 있는 소유주의 가중치로만 나눈다.
+// 예전에는 시세를 못 받은 소유주(빈 배열)나 그날 값이 없는 소유주의 가중치까지 분모에 넣어 선이 0 쪽으로 눌렸다.
+// 그날 값이 있는 소유주가 없으면 null(기록 없는 날은 그리지 않는다). 쓸 소유주가 하나도 없으면 null 을 돌려 '전체'를 건드리지 않는다.
+function benchCombineOwners(tfData, ownerValueMap){
+  const labels = (tfData && tfData.labels) || [], data = (tfData && tfData.data) || {};
+  const owners = Object.entries(ownerValueMap || {}).filter(([o, w]) => w > 0 && Array.isArray(data[o]) && data[o].some(Number.isFinite));
+  if (!owners.length || !labels.length) return null;
+  return labels.map((_, idx) => {
+    let sum = 0, wSum = 0;
+    owners.forEach(([o, w]) => { const v = data[o][idx]; if (Number.isFinite(v)) { sum += v * w; wSum += w; } });
+    return wSum > 0 ? Math.round(sum / wSum * 100) / 100 : null;
+  });
+}
 async function fetchBenchmarkData(ownerOverride) {
   try {
     // 환율(RATES) 미로드 시 가중치 계산이 틀어지므로 먼저 보강
@@ -1050,30 +1063,18 @@ async function fetchBenchmarkData(ownerOverride) {
     // 모든 소유주를 병렬로 로드 — 순차 대기 제거로 체감 로딩 대폭 단축
     const results=await Promise.all(targets.map(loadOwner));
 
-    // '전체' 소유주는 활성 소유주들의 가치 가중 평균으로 합성
+    // '전체' 소유주는 활성 소유주들의 가치 가중 평균으로 합성(benchCombineOwners)
     try {
-      const ownerWeightMap = {};
+      const ownerValueMap = {};
       OWNERS.forEach(o => {
-        const v = getFilteredAssets(o).reduce((s,a)=>{
+        ownerValueMap[o] = getFilteredAssets(o).reduce((s,a)=>{
           return (a.grp==='주식'||a.grp==='가상화폐'||a.grp==='금') ? s + assetValueKRW(a) : s;
         }, 0);
-        if (v > 0 && Array.isArray(benchData[Object.keys(benchData)[0]]?.data?.[o])) ownerWeightMap[o] = v;
       });
-      const totalW = Object.values(ownerWeightMap).reduce((s,v)=>s+v, 0);
-      if (totalW > 0) {
-        Object.keys(benchData).forEach(tf => {
-          const labels = benchData[tf].labels || [];
-          const combined = labels.map((_, idx) => {
-            let sum = 0;
-            Object.entries(ownerWeightMap).forEach(([o, w]) => {
-              const arr = benchData[tf].data[o];
-              if (Array.isArray(arr) && typeof arr[idx] === 'number') sum += arr[idx] * (w/totalW);
-            });
-            return Math.round(sum*100)/100;
-          });
-          benchData[tf].data['전체'] = combined;
-        });
-      }
+      Object.keys(benchData).forEach(tf => {
+        const combined = benchCombineOwners(benchData[tf], ownerValueMap);
+        if (combined) benchData[tf].data['전체'] = combined;
+      });
     } catch(e) { console.warn('[Benchmark total owner]', e); }
 
     const loaded=results.filter(Boolean).length;

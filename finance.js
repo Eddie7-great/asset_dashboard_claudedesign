@@ -410,7 +410,7 @@ function finInvestTrendCard(){
     </div>
     ${st?`<div class="fin-nw-stats">
       <div><small>기간 증감</small><b class="${st.change>=0?'up':'down'}">${cbSignDisp(st.change)}${st.pct!=null?` <em>${(st.pct>=0?'+':'')+st.pct.toFixed(1)}%</em>`:''}</b></div>
-      <div><small><span data-tip="선택 기간 중 고점 대비 최대 하락폭입니다. 수익률이 아니라 실제 평가액 기준이므로 추가 입금·출금도 함께 반영됩니다.">최대 낙폭(MDD)</span></small><b class="${st.mdd!=null&&st.mdd<0?'down':''}">${st.mdd==null?'—':st.mdd.toFixed(1)+'%'}</b></div>
+      <div><small><span data-tip="선택 기간 중 고점 대비 최대 하락폭입니다. 수익률이 아니라 실제 평가액 기준이므로 추가 입금·출금도 함께 반영됩니다.">최대 낙폭</span></small><b class="${st.mdd!=null&&st.mdd<0?'down':''}">${st.mdd==null?'—':st.mdd.toFixed(1)+'%'}</b></div>
       <div><small>기간 최고 / 최저</small><b>${cbDisp(st.max)} / ${cbDisp(st.min)}</b></div>
       <div><small>스냅샷</small><b>${series.length}일</b></div>
     </div>`:''}

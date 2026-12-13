@@ -15,7 +15,7 @@
 - `npm install` — 함수용(`axios`, `cheerio`)·테스트용(`cheerio`, `typescript`, `@types/node`). `@vercel/node` 없음 — 요청/응답 타입은 `api/_types.ts`(`ApiRequest`/`ApiResponse`). CI 는 `npm ci --ignore-scripts` 라 `package-lock.json` 을 `package.json` 과 맞춘다.
 - `npm test` — 품질 게이트(`scripts/tests/run_all.mjs`): 모든 `.js`/`.mjs` `node --check` → `tsc --noEmit` → `scripts/tests/test_*.mjs` → `test_*.py`. **CI(`.github/workflows/quality.yml`, main push·모든 PR)가 이것을 돌리니 푸시 전에 돌린다.** 파일 하나만도 된다(`node scripts/tests/test_risk_page.mjs`). JS 테스트는 소스를 글자로 읽어 함수를 `vm.runInContext` 로 꺼내 손으로 만든 입력으로 값과 HTML 을 검사한다 — 렌더 함수를 고치면 돌리고, 새 함수를 꺼내면 그것이 쓰는 상수도 넣어 준다.
 - `pip install -r requirements.txt` — `api/dashboard.py` 용(`yfinance`, `pykrx`, `pandas`). import 실패 시 해당 응답이 `'미조회'`. 배치는 `uv.lock`(`uv sync --frozen`)을 쓴다.
-- `vercel.json` 의 함수별 `maxDuration`(auth 5, kv 10, get-stock·stock-price 15, price 30, dashboard.py 60)을 지킨다. 보안 헤더도 여기 있다 — `index.html` 에 CDN 을 더하면 CSP `script-src` 도 고친다.
+- `vercel.json` 의 함수별 `maxDuration`(auth 5, kv 10, get-stock·stock-price 15, price 30, dashboard.py·macro 60)을 지킨다. 보안 헤더도 여기 있다 — `index.html` 에 CDN 을 더하면 CSP `script-src` 도 고친다.
 
 ## 구조
 
