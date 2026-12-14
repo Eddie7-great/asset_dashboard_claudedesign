@@ -889,12 +889,40 @@ function positionTableFloatTip(tip, anchor){
   tip.style.left = `${Math.round(left)}px`;
   tip.style.top = `${Math.round(Math.max(12,Math.min(top,window.innerHeight-tr.height-12)))}px`;
 }
+// 이름표·값을 ' · ' 로 이어 붙인 말풍선 줄이 상자 폭을 넘으면 ' · ' 마다 줄을 바꾼다(2026-12-14 Eddie '텍스트 박스 내의 텍스트 정리',
+// '유사 케이스 있나 봐봐' — 아무 데서나 꺾여 금액이 '−' 뒤로 넘어갔다). 셋 이상으로 나뉘고 조각마다 TIP_LIST_SEG 자 이하인 '나열'만 —
+// 괄호 안의 ' · '(예: '(일반 ₩45,264 · ISA ₩173,280)')와 긴 문장 조각은 그대로 글 흐름대로 꺾는다. fits(줄) = 한 줄에 들어가는가.
+const TIP_LIST_SEG = 32;
+function tipSplitList(text, fits){
+  return String(text || '').split('\n').map(line => {
+    if (fits(line)) return line;
+    const segs = []; let depth = 0, from = 0;
+    for (let i = 0; i < line.length; i++){
+      const ch = line[i];
+      if ('(（['.includes(ch)) depth++;
+      else if (')）]'.includes(ch)) depth = Math.max(0, depth - 1);
+      else if (!depth && line.startsWith(' · ', i)){ segs.push(line.slice(from, i)); from = i + 3; i += 2; }
+    }
+    segs.push(line.slice(from));
+    return segs.length >= 3 && segs.every(x => x.trim() && x.length <= TIP_LIST_SEG) ? segs.join('\n') : line;
+  }).join('\n');
+}
+let _tipMeasureCtx = null;
+function tipLineFits(tip){
+  const cs = getComputedStyle(tip), px = v => parseFloat(v) || 0;
+  const mw = /^[\d.]+px$/.test(cs.maxWidth) ? px(cs.maxWidth) : Math.min(400, window.innerWidth - 24);
+  const avail = mw - px(cs.paddingLeft) - px(cs.paddingRight) - px(cs.borderLeftWidth) - px(cs.borderRightWidth);
+  if (!_tipMeasureCtx) _tipMeasureCtx = document.createElement('canvas').getContext('2d');
+  const g = _tipMeasureCtx; if (!g) return () => true;
+  g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  return line => g.measureText(line).width <= avail;
+}
 function showTableFloatTip(anchor){
   const text = anchor && anchor.getAttribute('data-tip');
   if (!text) return;
   const tip = getTableFloatTip();
-  tip.textContent = formatTableFloatTipText(text);
   tip.style.display = 'block';
+  tip.textContent = tipSplitList(formatTableFloatTipText(text), tipLineFits(tip));
   tip._anchor = anchor;
   // 터치 토글은 '이번 탭에서 열린 것'과 '이전 탭에서 이미 열려 있던 것'을 구분해야 한다.
   tip._shownAt = Date.now();

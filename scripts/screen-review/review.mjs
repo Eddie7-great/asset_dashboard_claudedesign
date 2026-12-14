@@ -8,7 +8,7 @@
 //   node scripts/screen-review/review.mjs contrast [--views cdash,perf2] [--themes light,dark] [--repo <앱 폴더>] [--inject a.css] [--out 결과.json]
 //   node scripts/screen-review/review.mjs scan [--views ...(기본 전부)] [--widths 1440,1280,1024,390] [--themes light] — 숫자 잘림·카드 밖 넘침·12px 미만·NaN·스크립트 오류
 //   node scripts/screen-review/review.mjs numbers — 소유주 넷의 합 = 전체(홈·보유·배당·적립식 숫자 칸)
-//   node scripts/screen-review/review.mjs crop --views tax2 --sel ".cb-tax-summary-grid" [--widths 1440] [--max 1] [--click <선택자>] --out <폴더> — 한 부분만 잘라 찍기
+//   node scripts/screen-review/review.mjs crop --views tax2 --sel ".cb-tax-summary-grid" [--widths 1440] [--max 1] [--click <선택자>] [--inject a.js] --out <폴더> — 한 부분만 잘라 찍기
 //   scan --crops <폴더> — 찾은 결함마다 카드를 잘라 찍는다
 //   모든 명령에 --fixture default|empty|big|<파일> (기본 default = fixture.mjs, empty = 보유 없음, big = 큰 금액)
 //
@@ -22,7 +22,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 // 예시 데이터 고르기 — 빈 데이터·큰 금액에서도 같은 점검을 돌린다(2026-12-13)
 const FIXTURES = { default: './fixture.mjs', empty: './fixture-empty.mjs', big: './fixture-big.mjs' }
 const FIX_ARG = (() => { const i = process.argv.indexOf('--fixture'); return i > 0 ? process.argv[i + 1] : 'default' })()
-const { assets, ext, benchFor, divFor } = await import(FIXTURES[FIX_ARG] ? new URL(FIXTURES[FIX_ARG], import.meta.url).href : pathToFileURL(path.resolve(FIX_ARG)).href)
+const FIX = await import(FIXTURES[FIX_ARG] ? new URL(FIXTURES[FIX_ARG], import.meta.url).href : pathToFileURL(path.resolve(FIX_ARG)).href)
+const { assets, ext, benchFor, divFor } = FIX
 
 const require = createRequire(import.meta.url)
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -84,6 +85,7 @@ async function openApp(browser, repo, width) {
       return r.fulfill({ json: { result: JSON.stringify(k === 'assets' ? assets : k === 'ext_data' ? ext : {}), revision: 1 } })
     }
     if (u.pathname === '/api/dashboard' && u.searchParams.get('type') === 'benchmark') return r.fulfill({ json: benchFor(u.href) })
+    if (u.pathname === '/api/price' && u.searchParams.get('type') === 'ohlcv' && FIX.ohlcvFor) return r.fulfill({ json: FIX.ohlcvFor(u.searchParams) }) // 차트 공부·상관표용 지어낸 봉
     if (u.pathname === '/api/price' && u.searchParams.get('type') === 'dividend') return r.fulfill({ json: divFor((u.searchParams.get('tickers') || '').split(',')) })
     if (u.pathname.startsWith('/api/')) return r.fulfill({ json: { success: false } }) // 못 받은 값 → 앱이 '—' 로 그린다
     const f = path.join(repo, decodeURIComponent(u.pathname === '/' ? 'index.html' : u.pathname))
@@ -244,6 +246,52 @@ async function compare(o) {
 // 모든 화면 × 폭 × 테마에서 결함을 센다 — 숫자 잘림(…)·카드 밖 넘침·화면 밖·12px 미만 글자·NaN/undefined·스크립트 오류.
 // 일부러 그런 것은 빼고 센다: 표 머리글 정렬 화살표(머리글 칸 밖 8px 안), 이름·설명 말줄임에 말풍선이 있는 것, 스스로 옆으로 미는 표.
 const ALL_VIEWS = 'cdash,perf2,risk2,chart2,trend2,value2,macro2,screen2,divm,gift2,tax2,dca2,plan2,rebal2,sim2,etf2,data2,acct2,cal2,more2,report2,reporty,holdings,cashflow,bubble'
+function textOverlaps(view) {
+  const op = new Map()
+  const alpha = el => { if (!el || el === document.documentElement) return 1; if (op.has(el)) return op.get(el); const cs = getComputedStyle(el); const v = (cs.visibility === 'hidden' || cs.display === 'none' ? 0 : +cs.opacity) * alpha(el.parentElement); op.set(el, v); return v }
+  const clips = new Map()
+  const clipOf = el => {
+    if (!el || el === document.body) return [-1e9, -1e9, 1e9, 1e9]
+    if (clips.has(el)) return clips.get(el)
+    let c = clipOf(el.parentElement); const cs = getComputedStyle(el)
+    // 숨김(hidden·clip)만 자른다 — 스크롤 칸(auto·scroll)은 밀면 보이므로 화면 아래쪽 카드도 잰다
+    const cut = v => v === 'hidden' || v === 'clip', q = el.getBoundingClientRect()
+    if (!(el instanceof SVGElement) && cut(cs.overflowX)) c = [Math.max(c[0], q.left), c[1], Math.min(c[2], q.right), c[3]]
+    if (!(el instanceof SVGElement) && cut(cs.overflowY)) c = [c[0], Math.max(c[1], q.top), c[2], Math.min(c[3], q.bottom)]
+    clips.set(el, c); return c
+  }
+  const turned = el => { for (let p = el, k = 0; p && k < 3; p = p.parentElement, k++) { const t = getComputedStyle(p).transform; if (t && t !== 'none' && !/^matrix\(1, 0, 0, 1,/.test(t)) return true } return false }
+  const items = [], range = document.createRange()
+  const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT)
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const t = n.textContent, el = n.parentElement
+    if (!t.trim() || !el || el.closest('.sr-only,[hidden],template,script,style,option,.table-float-tip') || alpha(el) < 0.2) continue
+    if (el.closest('details:not([open])') && !el.closest('summary')) continue // 접힌 칸 속 글자는 상자는 잡혀도 화면에 없다
+    const c = clipOf(el), rs = [], tilt = turned(el)
+    // 글자 상자(글꼴 위아래 여유 포함)는 글자 크기보다 크다 — 큰 제목(줄 높이 1)이 바로 위 작은 글과 상자만 닿는 것을 겹침으로 세지 않게 글자 크기만큼으로 줄인다
+    const fsz = parseFloat(getComputedStyle(el).fontSize) || 0
+    if (tilt) for (let i = 0; i < t.length; i++) { if (!t[i].trim()) continue; range.setStart(n, i); range.setEnd(n, i + 1); rs.push(...range.getClientRects()) }
+    else { range.selectNodeContents(n); rs.push(...range.getClientRects()) }
+    for (const r of rs) {
+      const pad = tilt || el instanceof SVGElement ? 0 : Math.max(0, (r.height - fsz) / 2)
+      const b = [Math.max(r.left, c[0]), Math.max(r.top + pad, c[1]), Math.min(r.right, c[2]), Math.min(r.bottom - pad, c[3])]
+      if (b[2] - b[0] > 1 && b[3] - b[1] > 1) items.push({ el, b, h: r.height - 2 * pad })
+    }
+  }
+  items.sort((a, b) => a.b[1] - b.b[1])
+  const out = [], seen = new Set()
+  const name = el => `${el.tagName.toLowerCase()}${el.classList && el.classList.length ? '.' + [...el.classList].slice(0, 2).join('.') : ''} "${(el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)}"`
+  for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length && items[j].b[1] < items[i].b[3]; j++) {
+    const A = items[i], B = items[j]
+    if (A.el === B.el || A.el.contains(B.el) || B.el.contains(A.el)) continue
+    const w = Math.min(A.b[2], B.b[2]) - Math.max(A.b[0], B.b[0]), h = Math.min(A.b[3], B.b[3]) - Math.max(A.b[1], B.b[1])
+    if (w < 3 || h < 0.4 * Math.min(A.h, B.h)) continue
+    const k = [name(A.el), name(B.el)].sort().join('|'); if (seen.has(k)) continue; seen.add(k)
+    const box = A.el.closest('.cb-panel,.pro-kpi') || A.el.parentElement, q = box.getBoundingClientRect()
+    out.push({ kind: '글자 겹침', el: name(A.el) + ' ↔ ' + name(B.el), box: [q.left, q.top + scrollY, q.width, q.height].map(Math.round) })
+  }
+  return out
+}
 function scanPage() {
   const view = document.querySelector('.view-section.active') || document.body
   const out = []
@@ -327,6 +375,7 @@ function scanPage() {
       if (ln.kids.every(k => firstKinds.has(kindOf(k)))) continue // 범례·칩·같은 종류 목록이 이어서 접힘
       if (ln.kids.every(k => [...k.children].some(x => !x.textContent.trim()))) continue // 색 견본이 달린 범례 — 그래프를 읽는 데 필요하다
       if (!rightSide(first) && txt.length > 20) continue // 왼쪽에 붙은 설명 문장(휴대폰 계좌 줄의 진단 글 등) — 원래 글 흐름이다
+      if (ln.kids.every(k => k.matches('.cb-risk-pt'))) continue // 리스크 감점 배지는 항목 이름을 쪼개지 않으려고 일부러 다음 줄로(2026-12-03 사용자 지적 '추정 연 / 변동성')
       out.push({ kind: '보조 글 따로 한 줄', el: label(first) + ' @' + label(c).split(' ')[0], box: box() })
     }
   }
@@ -336,6 +385,10 @@ function scanPage() {
     const t = (h.textContent || '').replace(/\s+/g, ' ').trim()
     if (![...h.parentElement.querySelectorAll('[data-tip]')].some(x => x.getAttribute('data-tip').includes(t))) out.push({ kind: '숨긴 보조 글 말풍선 없음', el: label(h) })
   }
+  // 글자 겹침(2026-12-14 Eddie '신규 종목 추가하면서 텍스트간 중첩') — 서로 다른 글자 덩어리의 실제 글자 상자가 겹치는가.
+  // 글자 상자는 Range 로 잰다(잘라 숨긴 부분은 넘침 숨김 칸으로 잘라 낸다). 기울인 글자는 글자마다 재서 비스듬한 이름끼리의 빈틈을 겹침으로 보지 않는다.
+  // SVG 글자(그래프 눈금·이름표)도 센다. 겹친 넓이가 작은 쪽 글자 높이의 40% 이상·가로 3px 이상일 때만.
+  for (const f of textOverlaps(view)) out.push(f)
   if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) out.push({ kind: '문서 가로 스크롤', sw: document.documentElement.scrollWidth })
   const txt = view.innerText || ''
   for (const bad of ['NaN', 'undefined', 'Infinity', '[object', 'null원']) if (txt.includes(bad)) out.push({ kind: '이상한 글자', el: txt.slice(Math.max(0, txt.indexOf(bad) - 30), txt.indexOf(bad) + 20).replace(/\s+/g, ' ') })
@@ -352,7 +405,7 @@ async function scan(o) {
       errors.length = 0
       await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
       await p.waitForTimeout(1000)
-      const found = (await p.evaluate(scanPage)).concat(errors.map(e => ({ kind: '스크립트 오류', el: e })))
+      const found = (await p.evaluate(`(() => { ${textOverlaps.toString()}; return (${scanPage.toString()})() })()`)).concat(errors.map(e => ({ kind: '스크립트 오류', el: e })))
       const seen = new Set(), uniq = found.filter(f => { const k = f.kind + f.el; if (seen.has(k)) return false; seen.add(k); return true })
       total += uniq.length
       if (o.crops) for (const [i, f] of uniq.filter(f => f.box).entries()) { fs.mkdirSync(o.crops, { recursive: true }); const [x, y, w, h] = f.box; await p.screenshot({ path: path.join(o.crops, `${view}-${theme}-${width}-${i}.png`), fullPage: true, clip: { x: Math.max(0, x - 8), y: Math.max(0, y - 8), width: Math.min(w + 16, width), height: Math.min(h + 16, 700) } }).catch(() => {}) }
@@ -380,6 +433,8 @@ async function crop(o) {
       const els = await p.$$(`.view-section.active ${o.sel}`)
       for (const [i, el] of els.slice(0, Number(o.max || 1)).entries()) {
         await el.scrollIntoViewIfNeeded()
+        // 마우스 올림 같은 상태(말풍선)는 스크롤한 뒤에 연다 — 스크롤하면 말풍선이 닫힌다
+        for (const f of list(o.inject, '')) await p.waitForTimeout(300), await p.addScriptTag({ path: path.resolve(f) }), await p.waitForTimeout(500)
         const b = await el.boundingBox(); if (!b) continue
         await p.screenshot({ path: path.join(out, `${view}-${theme}-${width}${i ? '-' + i : ''}.png`), clip: { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: Math.min(b.width + 24, width), height: Math.min(b.height + 24, 1000) } })
       }

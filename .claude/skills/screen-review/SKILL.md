@@ -57,7 +57,8 @@ node scripts/screen-review/review.mjs numbers                                   
 - `결함 없음` 이 나올 때까지 고친다. 표 머리글 정렬 화살표·말풍선 있는 이름 말줄임·스스로 옆으로 미는 표는 도구가 이미 뺀다.
 - scan 은 '카드 숫자 높이 어긋남'·'세부 줄 높이 어긋남'도 센다(2026-12-13 Eddie '카드 숫자 높이 들쭉날쭉') — 한 줄에 놓인 형제 카드의 큰 숫자·첫 세부 줄 높이. 폭은 769~1279px 사이(800·1000·1100)에서 잘 어긋난다: 화면을 바꿨으면 `--widths 1680,1440,1280,1024,800,390` 로.
 - scan 은 '보조 글 따로 한 줄'·'숨긴 보조 글 말풍선 없음'·'구분점으로 시작하는 줄'도 센다(2026-12-13 Eddie '빈 공간 줄이기') — 머리 보조 글이 다음 줄로 떨어지면 `CB_FIT_SUBS`(cobalt.js)에 더하거나 자리를 옮긴다. `--crops <폴더>` 를 주면 찾은 곳의 카드를 잘라 찍는다.
-- 부분 전후 캡처: `review.mjs crop --views tax2 --sel ".cb-tax-summary-grid" --widths 1440 --out <폴더>` (전은 `--repo <main 작업 폴더>`), 그다음 `compare --view tax2 --width 1440` 으로 한 장에.
+- scan 은 '글자 겹침'도 센다(2026-12-14 Eddie '신규 종목 추가하면서 텍스트 중첩') — 서로 다른 글자 덩어리(SVG 글자 포함)의 실제 글자 상자가 겹치는가, 기울인 글자는 글자마다. 긴 종목 이름은 예시 데이터에 없으니 이름이 긴 보유(예: 'TIGER MONEY MARKET ACTIVE')를 넣은 fixture 파일로도 돌린다(`--fixture <파일>`, `fixture.mjs` 를 import 해 바꾼다). 예시 데이터에는 일봉(`ohlcvFor` — 차트 공부·리스크 변동성/상관)·결산 보관(`reportArchive` — 넣은 돈과 값 변동·연간 결산)이 있다.
+- 부분 전후 캡처: `review.mjs crop --views tax2 --sel ".cb-tax-summary-grid" --widths 1440 --out <폴더>`(말풍선 같은 상태는 `--inject 열기.js` — 스크롤한 뒤 실행된다) (전은 `--repo <main 작업 폴더>`), 그다음 `compare --view tax2 --width 1440` 으로 한 장에.
 - 계산을 바꿨으면 그 화면 숫자를 예시 데이터로 손 계산해 맞춰 본다(종목 금액 = 수량 × 가격 × 환율, 기본 환율 1,380).
 
 자동 검사(가끔, 여러 화면을 크게 바꿨을 때)

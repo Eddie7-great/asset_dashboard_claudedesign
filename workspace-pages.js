@@ -480,10 +480,12 @@ function reportFlowChartHtml(series, opts){
   const seg=(p,base)=>`<i class="rep-flow-seg is-${p.k==='in'?(p.v<0?'out':'in'):(p.v<0?'loss':'gain')}" style="height:${(Math.abs(p.v)/base*100).toFixed(2)}%"></i>`;
   const col=m=>{
     const label=`${Number(m.ym.slice(5))}월${m.live?'(진행 중)':''}`;
-    if(m.none) return `<div class="rep-flow-col is-none" role="img" aria-label="${label} · 나눌 기록 없음" data-tip="${label} · 앞 달과 이 달의 종목 기록이 함께 있어야 나눌 수 있습니다"><div class="rep-flow-up"><i class="rep-flow-seg is-none"></i></div><div class="rep-flow-dn"></div></div>`;
-    const tip=`${label} · 새로 넣은 돈 ${cbSignDisp(m.flow)} · 값이 오르내린 몫 ${cbSignDisp(m.market)} · 합계 ${cbSignDisp(m.change)}`;
+    if(m.none) return `<div class="rep-flow-col is-none" role="img" aria-label="${label} · 나눌 기록 없음" data-tip="${label}\n앞 달과 이 달의 종목 기록이 함께 있어야 나눌 수 있습니다"><div class="rep-flow-up"><i class="rep-flow-seg is-none"></i></div><div class="rep-flow-dn"></div></div>`;
+    // 말풍선은 항목마다 한 줄(2026-12-14 Eddie '텍스트 박스 내의 텍스트 정리' — 한 줄로 이어 붙여 '−' 뒤에서 꺾였다). 읽어 주기용 이름은 한 줄.
+    const items=[['새로 넣은 돈',m.flow],['값이 오르내린 몫',m.market],['합계',m.change]].map(([k,v])=>`${k} ${cbSignDisp(v)}`);
+    const tip=[label,...items].join('\n'), aria=[label,...items].join(' · ');
     const ups=parts(m).filter(p=>p.v>0), dns=parts(m).filter(p=>p.v<0);
-    return `<div class="rep-flow-col${m.live?' is-live':''}" role="img" aria-label="${cbEsc(tip)}" data-tip="${cbEsc(tip)}"><div class="rep-flow-up">${maxUp>0?ups.map(p=>seg(p,maxUp)).join(''):''}</div><div class="rep-flow-dn">${maxDn>0?dns.map(p=>seg(p,maxDn)).join(''):''}</div></div>`;
+    return `<div class="rep-flow-col${m.live?' is-live':''}" role="img" aria-label="${cbEsc(aria)}" data-tip="${cbEsc(tip)}"><div class="rep-flow-up">${maxUp>0?ups.map(p=>seg(p,maxUp)).join(''):''}</div><div class="rep-flow-dn">${maxDn>0?dns.map(p=>seg(p,maxDn)).join(''):''}</div></div>`;
   };
   const box=(k,v,cls,sub)=>`<div class="rep-flow-sum ${cls||''}"><small>${k}</small><b class="cb-num">${v}</b>${sub?`<em>${sub}</em>`:''}</div>`;
   const sums=tot.months?`<div class="rep-flow-sums">${box('기간 증감',cbSignDisp(tot.change),'',`나눌 수 있는 ${tot.months}개월`)}<span aria-hidden="true">=</span>${box('새로 넣은 돈',cbSignDisp(tot.flow),'is-in')}<span aria-hidden="true">+</span>${box('값이 오르내린 몫',cbSignDisp(tot.market),tot.market<0?'is-loss':'is-gain')}</div>`:'';
@@ -521,7 +523,7 @@ function reportRealizedYear(year, ownerF){
 // ── 그리기 도우미 ──
 function reportQty(q){ return Number(q).toLocaleString('ko-KR',{maximumFractionDigits:4}); }
 function reportBar(label,width,right,color,amount){
-  return `<div class="rep-bar"><span>${cbEsc(label)}</span><i style="--p:${Math.max(0,Math.min(100,width)).toFixed(1)}%;--c:${color}"></i><b>${right}</b><em>${amount}</em></div>`;
+  return `<div class="rep-bar"><span data-overflow-tip="${cbEsc(label)}">${cbEsc(label)}</span><i style="--p:${Math.max(0,Math.min(100,width)).toFixed(1)}%;--c:${color}"></i><b>${right}</b><em>${amount}</em></div>`;
 }
 function reportDiffAmt(v){ return `<b class="${v<0?'rep-dn':'rep-up'}">${v>0?'+':''}${cbDisp(v)}</b>`; }
 function reportSign(p,d=1){ return (p>0?'+':'')+p.toFixed(d)+'%'; }
@@ -544,7 +546,7 @@ function reportDiffHtml(diff, limit){
   return `<ul class="rep-diff">${rows.map(r=>{
     const qty=r.kind==='cash'?reportDiffAmt(r.dv):`${reportQty(r.pq)} → ${reportQty(r.cq)}`;
     const money=r.kind==='cash'||r.kind==='split'?'':(r.unknown?'<em>취득가 미상</em>':`<em>원가 ${r.dc>0?'+':''}${cbDisp(r.dc)}</em>`);
-    return `<li class="is-${r.kind}"><span class="rep-diff-tag">${REPORT_DIFF_LABEL[r.kind]}</span><b>${cbEsc(r.n)}</b><small>${cbEsc(r.o)}</small><span class="rep-diff-qty">${qty}</span>${money}</li>`;
+    return `<li class="is-${r.kind}"><span class="rep-diff-tag">${REPORT_DIFF_LABEL[r.kind]}</span><b data-overflow-tip="${cbEsc(r.n)}">${cbEsc(r.n)}</b><small>${cbEsc(r.o)}</small><span class="rep-diff-qty">${qty}</span>${money}</li>`;
   }).join('')}</ul>${diff.rows.length>rows.length?`<p class="rep-note">그 밖에 ${diff.rows.length-rows.length}건이 더 있습니다.</p>`:''}`;
 }
 // 표지 한 줄(2026-12-02 재설계, 사용자 결정) — '무엇이 달라졌나'의 나눗셈(reportHoldingDiff)을 표지 맨 위로 올린다:
