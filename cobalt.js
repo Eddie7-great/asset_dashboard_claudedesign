@@ -1496,7 +1496,8 @@ function cbRangeHtml(key){
   const a=Math.min(r.a,r.b), b=Math.max(r.a,r.b);
   const xa=c.pts[a].x/c.W*100, xb=c.pts[b].x/c.W*100, y1=(c.y1||0)/c.H*100, y2=(c.y2==null?c.H:c.y2)/c.H*100;
   return `<div class="pro-range" style="left:${xa.toFixed(2)}%;width:${(xb-xa).toFixed(2)}%;top:${y1.toFixed(2)}%;height:${(y2-y1).toFixed(2)}%">`
-    +`<div class="pro-range-tip${(xa+xb)/2>55?' is-right':''}" role="status">${c.range(a,b)}</div></div>`;
+    // 상자는 남은 자리가 넓은 쪽으로 — 띠 왼끝이 가운데를 넘으면 띠 오른끝에 붙여 왼쪽으로 편다(좁은 화면에서 카드 밖으로 나갔다)
+    +`<div class="pro-range-tip${xa>50?' is-right':''}" role="status">${c.range(a,b)}</div></div>`;
 }
 function cbRangeDraw(key){
   if(typeof document==='undefined'||typeof document.querySelector!=='function') return;
@@ -1517,6 +1518,10 @@ function cbRangeUnhover(key){
 function cbRangeBind(){
   if(_cbRangeBound||typeof document==='undefined'||typeof document.addEventListener!=='function') return;
   _cbRangeBound=true;
+  const end=()=>{
+    if(!_cbRangeDrag) return; _cbRangeDrag=false;
+    if(_cbRange&&_cbRange.a===_cbRange.b){ const k=_cbRange.key; _cbRange=null; cbRangeDraw(k); }
+  };
   document.addEventListener('pointerdown',e=>{
     if(e.button>0) return;
     const host=e.target&&e.target.closest?e.target.closest('[data-range]'):null; if(!host) return;
@@ -1531,15 +1536,13 @@ function cbRangeBind(){
   });
   document.addEventListener('pointermove',e=>{
     if(!_cbRangeDrag||!_cbRange) return;
+    // 창 밖에서 놓으면 pointerup 이 오지 않는다 — 버튼이 떨어진 채 움직이면 끝낸다
+    if(e.buttons===0){ end(); return; }
     const key=_cbRange.key, c=window._cbProCharts[key], host=document.querySelector(`[data-range="${key}"]`);
     if(!c||!host) return;
     const i=cbRangeIdx(e,host,c,true); if(i<0||i===_cbRange.b) return;
     _cbRange.b=i; cbRangeDraw(key);
   });
-  const end=()=>{
-    if(!_cbRangeDrag) return; _cbRangeDrag=false;
-    if(_cbRange&&_cbRange.a===_cbRange.b){ const k=_cbRange.key; _cbRange=null; cbRangeDraw(k); }
-  };
   document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
 }
 // 마우스가 없는 기기의 '구간 재기' 버튼(마우스가 있으면 CSS 가 숨긴다) — 켜는 동안 그 그래프의 끌기가 화면을 밀지 않는다
@@ -1555,9 +1558,12 @@ function cbRangeTouchToggle(key){
   document.querySelectorAll(`[data-range="${key}"]`).forEach(h=>h.classList.toggle('is-measuring',on));
   document.querySelectorAll(`[data-range-touch="${key}"]`).forEach(b=>{ b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on)); });
 }
-// 구간 설명 상자의 첫 줄 — 'M/D → M/D · N일'(달력 날짜). 월말 기록 키(YYYY-MM)는 '10월 → 12월'.
+// 구간 설명 상자의 첫 줄 — 'M/D → M/D · N일'(달력 날짜). 월말 기록 키(YYYY-MM)는 '10월 → 12월'. 'MM/DD' 이름표(연도 없음)는 cbRangeDay.
+function cbRangeDay(l){ const [m,d]=String(l==null?'':l).split('/'); return m&&d&&Number.isFinite(+m)&&Number.isFinite(+d)?`${+m}/${+d}`:cbEsc(l==null?'':l); }
 function cbRangeWhen(k1, k2, unit){
-  const lab=k=>String(k).length===7?`${Number(String(k).slice(5))}월`:cbProMd(k);
+  // 해가 다르면 해를 붙인다('11월 → 3월'은 거꾸로 읽힌다)
+  const yr=String(k1).slice(0,4)!==String(k2).slice(0,4), y=k=>yr?`${String(k).slice(0,4)}년 `:'';
+  const lab=k=>String(k).length===7?`${y(k)}${Number(String(k).slice(5))}월`:yr?`${String(k).slice(0,4)}.${cbProMd(k)}`:cbProMd(k);
   return `${lab(k1)} → ${lab(k2)}${unit?` · ${unit}`:''}`;
 }
 if(typeof document!=='undefined') cbRangeBind();
@@ -1591,9 +1597,8 @@ function cbHomeRangeStats(pts, a, b, flows){
   const from=pts[a], to=pts[b], change=to.v-from.v;
   let flow=flows?0:null;
   for(let k=a+1;k<=b&&flow!=null;k++){ const d=flows[pts[k].date]; flow=d&&d.prev===pts[k-1].date&&Number.isFinite(d.flow)?flow+d.flow:null; }
-  return {from, to, change, flow, move:flow==null?null:change-flow, days:cbDaySpanSafe(from.date,to.date)};
+  return {from, to, change, flow, move:flow==null?null:change-flow, days:typeof cbDaySpan==='function'?cbDaySpan(from.date,to.date):null};
 }
-function cbDaySpanSafe(a,b){ return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000); }
 // 날짜 → {prev, flow}(cbDailyTwr 의 하루치) — 홈 구간 나눔용
 function cbHomeFlowMap(history, ownerF){
   if(typeof cbDailyTwr!=='function') return null;
@@ -1622,7 +1627,7 @@ function cbDashTrendSvg(pts, fitW, opts){
   window._cbProCharts.home={W,H,src:pts,opts:o,sig:o.sig||'',x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
     // 구간 보기(2026-12-14) — 금액 변화를 '새로 넣은 돈'과 '값 변동'으로 나눈다. 나눔은 구간의 모든 날이 넣은 돈을 아는 매일 기록일 때만.
     range:(a,b)=>{ const r=cbHomeRangeStats(pts,a,b,flows);
-      return `<em>${cbRangeWhen(r.from.date,r.to.date,`${r.days}일`)}</em><b class="cb-num" style="${cbGainStyle(r.change,false)}">${cbSignDisp(r.change)}</b>`
+      return `<em>${cbRangeWhen(r.from.date,r.to.date,r.days==null?'':`${r.days}일`)}</em><b class="cb-num" style="${cbGainStyle(r.change,false)}">${cbSignDisp(r.change)}</b>`
         +(r.flow!=null?`<span>새로 넣은 돈<b class="cb-num">${cbSignDisp(r.flow)}</b></span><span>값 변동<b class="cb-num" style="${cbGainStyle(r.move,false)}">${cbSignDisp(r.move)}</b></span>`
           :`<span class="pro-range-note">넣은 돈을 모르는 날이 있어 나누지 않았습니다</span>`); },
     pts:pts.map((p,k)=>({x:X(k),y:Y(p.v)})),

@@ -47,7 +47,7 @@ const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} ≠ 
 // ── 2. 홈 투자자산 추이: 금액 변화 = 넣은 돈 + 값 변동, 넣은 돈은 구간의 모든 하루치를 알 때만 ──
 {
   const ctx = vm.createContext({})
-  vm.runInContext(block(src, 'cbDaySpanSafe'), ctx)
+  vm.runInContext(block(src, 'cbDaySpan'), ctx)
   vm.runInContext(block(src, 'cbHomeRangeStats'), ctx)
   const pts = [{ date: '2026-12-01', v: 100 }, { date: '2026-12-02', v: 130 }, { date: '2026-12-05', v: 125 }, { date: '2026-12-06', v: 160 }]
   const flows = { '2026-12-02': { prev: '2026-12-01', flow: 20 }, '2026-12-05': { prev: '2026-12-02', flow: 0 }, '2026-12-06': { prev: '2026-12-05', flow: 30 } }
@@ -102,6 +102,7 @@ const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} ≠ 
   assert.equal(ctx.cbRangeCls('t'), ' is-measuring')
   const bind = block(src, 'cbRangeBind')
   assert.match(bind, /if\(e\.pointerType!=='mouse'&&!_cbRangeTouch\[key\]\) return;/, '터치는 구간 재기 버튼을 켰을 때만(끌기가 화면 밀기라)')
+  assert.match(bind, /if\(e\.buttons===0\)\{ end\(\); return; \}/, '창 밖에서 놓아도 끄기가 끝난다')
   assert.match(bind, /if\(_cbRange&&_cbRange\.a===_cbRange\.b\)\{ const k=_cbRange\.key; _cbRange=null; cbRangeDraw\(k\); \}/, '끌지 않고 누르면 지운다')
   assert.doesNotMatch(bind, /localStorage|setKV/, '저장하지 않는다')
   assert.match(block(src, 'cbProHover'), /_cbRangeDrag\)\{ hide\(\); return; \}/, '끄는 동안 십자선 상자를 닫는다')
@@ -113,6 +114,14 @@ const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} ≠ 
   assert.match(ws, /@media \(hover:hover\) and \(pointer:fine\)\{\.pro-range-bar\{display:none\}\}/, '마우스가 있으면 구간 재기 버튼을 숨긴다')
   assert.match(ws, /\[data-range\]\.is-measuring,\[data-range\]\.is-measuring \[data-chart-hit\]\{touch-action:none !important\}/, '버튼을 켜면 끌기가 화면을 밀지 않는다')
   assert.match(ws, /\.pro-range\{position:absolute;z-index:2;pointer-events:none;/, '상자는 마우스를 가로채지 않는다(십자선이 계속 돈다)')
+}
+
+{
+  const ctx = vm.createContext({})
+  ;['cbProMd', 'cbRangeWhen'].forEach(n => vm.runInContext(block(src, n), ctx))
+  assert.equal(ctx.cbRangeWhen('2026-10', '2026-12', '2개월'), '10월 → 12월 · 2개월')
+  assert.equal(ctx.cbRangeWhen('2025-11', '2026-03', ''), '2025년 11월 → 2026년 3월', '해가 바뀌면 해를 붙인다')
+  assert.equal(ctx.cbRangeWhen('2025-12-30', '2026-01-02', '3일'), '2025.12/30 → 2026.1/2 · 3일')
 }
 
 // ── 3. 종목 상세(추세추종 차트): 차트 공부와 같은 구간 재기 ──

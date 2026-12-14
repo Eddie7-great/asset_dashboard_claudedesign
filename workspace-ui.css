@@ -257,6 +257,7 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
 .pro-range{position:absolute;z-index:2;pointer-events:none;background:color-mix(in srgb,var(--acc) 12%,transparent);border-left:1px solid color-mix(in srgb,var(--acc) 55%,transparent);border-right:1px solid color-mix(in srgb,var(--acc) 55%,transparent)}
 .pro-range-tip{position:absolute;top:6px;left:6px;display:flex;flex-direction:column;gap:2px;min-width:150px;border:1px solid var(--tipbd);border-radius:var(--r-md);color:var(--tiptx);font-size:var(--fs-cap);white-space:nowrap;pointer-events:none}
 .pro-range-tip.is-right{left:auto;right:6px}
+@media (max-width:768px){.pro-range-tip{min-width:0;max-width:calc(50vw - 28px);white-space:normal}}
 .pro-range-tip>em{font-style:normal;color:var(--lab)}
 .pro-range-tip>b{font-size:var(--fs-card);font-weight:800}
 .pro-range-tip>span{display:flex;justify-content:space-between;gap:12px;color:var(--mut)}

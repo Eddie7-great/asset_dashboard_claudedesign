@@ -339,7 +339,7 @@ function cbRenderPerf(){
     pts:labels.map((_,i)=>({x:N>1?i/(N-1)*100:50,y:0})),
     sig:[tf,_cbTwrOwner,N,labels[0],labels[N-1]].join('|'), unhover:()=>cbPerfHide(),
     range:(a,b)=>{ const rs=cbPerfHoldRange(sel.data||{},entities.map(e=>e.key),a,b);
-      return `<em>${cbEsc(labels[a])} → ${cbEsc(labels[b])} · ${b-a}거래일</em>`
+      return `<em>${cbRangeDay(labels[a])} → ${cbRangeDay(labels[b])} · ${b-a}거래일</em>`
         +rs.map((r,k)=>{ const e=entities[k]; return `<span><i>${swatch(e,13)}${cbEsc(e.label)}</i><b class="cb-num" style="${cbGainStyle(r.r,r.r==null)}">${cbPerfPct(r.r)}</b></span>`; }).join(''); }};
   const holdBody=`
     <div class="cb-perf-chart-panel">

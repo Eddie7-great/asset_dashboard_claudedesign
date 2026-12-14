@@ -447,7 +447,7 @@ function cbDrawdownCardHtml(ownerF){
   const bst=bench.map(b=>({k:b.k,dash:b.dash,st:cbDrawdownStats(b.dd)}));
   const fmt=v=>v==null?'—':`${v.toFixed(1)}%`;
   // 마우스를 올리면 그날 값(2026-12-14 — 예전엔 설명 상자가 없었다), 누른 채 끌면 구간의 가장 깊은 하락과 회복(성과·홈 그래프와 같은 구간 보기)
-  const day=l=>{ const [m,d]=String(l||'').split('/'); return m&&d?`${Number(m)}/${Number(d)}`:cbEsc(l||''); };
+  const day=cbRangeDay;
   const pct=v=>v==null?'—':v>-0.05?'고점':`${v.toFixed(1)}%`;
   window._cbProCharts.riskdd={W,H,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color,
     sig:[key,n,labels[0],labels[n-1]].join('|'),

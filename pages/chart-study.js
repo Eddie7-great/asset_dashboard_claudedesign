@@ -921,6 +921,7 @@ function chsMeasureBind(){
   });
   document.addEventListener('pointermove', e=>{
     if (!_chsMeasDrag || !_chsMeas) return;
+    if (e.buttons===0){ _chsMeasDrag = false; return; }   // 창 밖에서 놓으면 pointerup 이 오지 않는다
     const i = chsMeasureIdx(e, _chsMeas.pre); if (i==null || i===_chsMeas.b) return;
     _chsMeas.b = i; chsMeasureDraw(_chsMeas.pre);
   });
