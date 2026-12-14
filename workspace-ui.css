@@ -358,6 +358,22 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
 .pro-legend{display:flex;align-items:center;gap:14px;font-size:var(--fs-cap);color:var(--mut)}
 .pro-legend>span{display:inline-flex;align-items:center;gap:6px}
 .pro-legend>span>i{width:14px;height:3px;border-radius:var(--r-sm)}
+/* 성과 '같은 돈 비교' 아래 한 줄(2026-12-14 사용자 결정) — 넣은 돈 · 지금 · S&P 500 · KOSPI, 칸 구분선은 지표 줄과 같은 모양 */
+.pro-money-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--bd);margin-top:8px}
+.pro-money-sum>div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 16px 2px;border-left:1px solid var(--bd)}
+.pro-money-sum>div:first-child{border-left:0;padding-left:0}
+.pro-money-sum small{font-size:var(--fs-cap);font-weight:600;color:var(--lab);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pro-money-sum>div>b{font-size:var(--fs-title);font-weight:800;color:var(--tx);white-space:nowrap}
+.pro-money-sum>div.is-me>b{color:var(--acc-tx)}
+.pro-money-sum em{font-style:normal;font-size:var(--fs-cap);color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pro-money-sum em b{font-weight:700}
+/* 휴대폰은 두 칸씩 두 줄, 글이 길면 줄을 바꾼다(말줄임 없이) — 기본 규칙보다 뒤에 둔다 */
+@media(max-width:768px){
+  .pro-money-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pro-money-sum>div:nth-child(3){border-left:0;padding-left:0}
+  .pro-money-sum>div:nth-child(n+3){border-top:1px solid var(--bd);margin-top:10px}
+  .pro-money-sum small,.pro-money-sum em{white-space:normal}
+}
 .pro-perf .cb-perf-chart-panel{padding:0;border:0;background:none;box-shadow:none}
 .pro-perf .cb-perf-detail-panel{margin-top:10px}
 .pro-heat-wrap{overflow-x:auto}

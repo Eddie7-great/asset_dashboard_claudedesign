@@ -89,5 +89,15 @@ check('최근 상장 종목(앞부분 결측)도 라인을 유지한다',
       pd.DataFrame({'^GSPC': gspc, '^KS11': ks11, 'NEWCO': recent}),
       ['NEWCO'], True)
 
-print(f"\n5개 항목 · 실패 {len(fails)}건")
+print('\n[원/달러(KRW=X) — 같은 돈 비교의 S&P 500 원화 환산, 2026-12-14]')
+fx = series(1380, 1450)
+fx[DATES[0]] = np.nan   # 첫 날 환율이 비어도 버리지 않는다(뒤 값으로 메움)
+check('환율 첫 날이 비어도 남는다',
+      pd.DataFrame({'^GSPC': gspc, '^KS11': ks11, 'KRW=X': fx}),
+      ['KRW=X'], True)
+check('환율 조회 실패는 버린다(지수는 그대로)',
+      pd.DataFrame({'^GSPC': gspc, '^KS11': ks11, 'KRW=X': pd.Series([np.nan] * N, index=DATES)}),
+      ['KRW=X'], False)
+
+print(f"\n7개 항목 · 실패 {len(fails)}건")
 sys.exit(1 if fails else 0)

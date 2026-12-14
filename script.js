@@ -844,9 +844,11 @@ async function _jsBenchmarkFallback(tickersWithWeights) {
   async function fetchSafe(sym) {
     try { return await fetchYahoo(sym); } catch(e) { return null; }
   }
-  const [spy, kospi] = await Promise.all([
+  // KRW=X(원/달러)는 성과 '같은 돈 비교'의 S&P 500 원화 환산에만 쓴다(api/dashboard.py usdkrw 와 같은 모양).
+  const [spy, kospi, usdkrw] = await Promise.all([
     fetchSafe('^GSPC'),
     fetchSafe('^KS11'),
+    fetchSafe('KRW=X'),
   ]);
   if (!spy && !kospi) return null;
 
@@ -898,6 +900,10 @@ async function _jsBenchmarkFallback(tickersWithWeights) {
 
     const sp500_data = indices.map(i => pct(spy, i));
     const kospi_data = indices.map(i => pct(kospi, i));
+    // 원/달러는 날짜로 맞춘다(그날 또는 바로 앞 거래일 종가) — 못 받은 날은 null(0 으로 지어내지 않음)
+    const fxAt = dt => { let v = null; for (const e of (usdkrw||[])) { if (e.dt > dt) break; v = e.close; } return v; };
+    const fxBase = usdkrw && usdkrw.length ? fxAt(baseArr[0].dt) : null;
+    const usdkrw_data = fxBase ? indices.map(i => { const v = fxAt(baseArr[i].dt); return v ? parseFloat(((v/fxBase - 1)*100).toFixed(3)) : null; }) : [];
     // 포트폴리오: 가중평균 (weight × 종가비율)
     let portfolio_data = [];
     if (tickersWithWeights && tickersWithWeights.length && Object.keys(tickerSeries).length) {
@@ -917,7 +923,7 @@ async function _jsBenchmarkFallback(tickersWithWeights) {
       });
     }
 
-    out[key] = { labels, sp500: sp500_data, kospi: kospi_data, portfolio: portfolio_data };
+    out[key] = { labels, sp500: sp500_data, kospi: kospi_data, portfolio: portfolio_data, usdkrw: usdkrw_data };
   });
 
   return out;
@@ -1057,6 +1063,9 @@ async function fetchBenchmarkData(ownerOverride) {
         // 벤치마크는 공통(모든 소유주가 같은 S&P500/KOSPI 라인 공유)
         if (Array.isArray(bd.sp500)) benchData[tf].data['S&P 500'] = bd.sp500;
         if (Array.isArray(bd.kospi)) benchData[tf].data['KOSPI'] = bd.kospi;
+        // 원/달러(구간 첫날 대비 %) — 성과 '같은 돈 비교'가 S&P 500 을 원화로 바꿀 때만 쓴다. 길이가 맞을 때만 둔다.
+        if (Array.isArray(bd.usdkrw) && bd.usdkrw.length === bd.labels.length && bd.usdkrw.some(Number.isFinite)) benchData[tf].data['USD/KRW'] = bd.usdkrw;
+        else if (benchData[tf].data['USD/KRW'] && benchData[tf].data['USD/KRW'].length !== bd.labels.length) delete benchData[tf].data['USD/KRW'];
         if([bd.sp500,bd.kospi].some(series=>Array.isArray(series)&&series.length===bd.labels.length&&series.some(Number.isFinite))) hasBenchmarkSeries=true;
         // 해당 소유주의 포트폴리오 성과
         if (Array.isArray(bd.portfolio) && bd.portfolio.length === bd.labels.length && bd.portfolio.some(Number.isFinite)) {
