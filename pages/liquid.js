@@ -8,10 +8,11 @@
 //   현금 흐름 생키 = 돈의 흐름이 왼쪽에서 오른쪽으로 물처럼 흘러 들어간다(F).
 //   기간·소유주 선택 표시 = 누를 때만 물방울처럼 앞쪽 끝이 먼저 늘어나고 뒤쪽이 따라붙는다(G, cobalt.js cbSegPlace 가 부른다).
 //   로그인 뒤 로딩 화면 막대 셋 = 단계마다 관에 물이 차오르고 기포가 오른다(A, core/auth-boot.js bootStart 가 부른다).
-// 그림 속 물은 카드가 다 드러난 뒤(LIQ_T.start)에 시작한다 — 카드와 같이 돌면 흐린 카드 뒤에서 다 차 버려 안 보였다(2026-12-14 Eddie '전혀 안 보인다').
+// 그림 속 물은 카드가 아래부터 드러나는 중(LIQ_T.start 0.4초)에 이어서 시작한다 — 카드가 흐려졌다 진해지던 때는 같이 돌면 가려져 안 보였고(2026-12-14 '전혀 안 보인다'),
+// 0.75초까지 기다리게 하자 카드가 다 드러난 뒤 0.5초 멈췄다가 시작하는 틈이 생겼다(같은 날 박자 정리 — 카드는 이제 자리만 떠올라 가리지 않는다).
 // 지킬 것: 물 끝은 실제 값을 넘지 않는다(출렁임은 안쪽으로만·그림 밖은 비어 있다), 멈춘 모양은 원래 그림 그대로(잘라 낸 것을 걷는다),
 // 시세 갱신·필터 재렌더에는 돌지 않는다(.is-entering 동안 그려진 것만), 움직임 줄이기면 아무것도 하지 않는다(처음부터 끝 모양),
-// 4초 안에 멈추고 할 일이 없으면 시계를 멈춘다(유리판 위에서 계속 움직이면 화면 전체를 다시 그려 비싸다 — 로딩 화면만 걷힐 때까지).
+// 2.5초 안에 멈추고 할 일이 없으면 시계를 멈춘다(유리판 위에서 계속 움직이면 화면 전체를 다시 그려 비싸다 — 로딩 화면만 걷힐 때까지).
 const LIQ_TUBE_SEL = '.fin-goal-row-pct>.fin-meter,.fin-mc-track,.cb-tax-deduction-track,.cb-tax-ts-bar,.cb-gift-sum-bar';
 const LIQ_TUBE_ROW_SEL = '.fin-goal-row,.fin-mc-row,.cb-tax-summary-card,.cb-tax-ts-row,.cb-gift-sum-row';
 const LIQ_COL_SEL = '.cb-divm-bar>i,.cf-stack-bar';
@@ -21,8 +22,9 @@ const LIQ_FLOW_SEL = 'svg.cf-sankey-svg';
 const LIQ_PAGE_SEL = '.cb-scroll>*,#portfolio-tables>*,:scope>:not(.cb-scroll):not(:has(#portfolio-tables))';
 const LIQ_WATCH_MS = 1000;   // cobalt.js CB_ENTER_MS 와 같다 — 그동안 새로 그려진 그림도 차오른다(CSS 등장 움직임과 같은 규칙)
 // 시간(초). 카드 물: 하나 0.62초, 위 카드부터 0.07초(--stagger-page) 간격 → 0.9초 안에 다 드러난다.
-// 그림 속 물은 0.75초(start)부터: 유리관 1.7초에 차고 1.1초 출렁(관마다 0.07초 간격), 기둥 1.6초(달마다 0.09초 간격), 면 2.0초, 생키 2.2초 — 모두 4초 안에 멈춘다. 선택 표시 0.42초.
-const LIQ_T = { start: .75, pageDur: .62, pageStagger: .07, tubeStagger: .07, tubeFill: 1.7, tubeSettle: 1.1, colStagger: .09, colDur: 1.6, areaDur: 2.0, flowDur: 2.2, seg: .42 };
+// 그림 속 물은 0.4초(start)부터: 유리관 1.0초에 차고 0.6초 출렁(관마다 0.06초 간격), 기둥 0.9초(달마다 0.05초 간격), 면 1.1초, 생키 1.2초 — 모두 2.5초 안에 멈춘다
+// (사용자 결정 2026-12-14 '움직임 PR' — 메뉴마다 3.1~3.8초 돌던 것을 모양 그대로 박자만 줄였다). 선택 표시 0.42초.
+const LIQ_T = { start: .40, pageDur: .62, pageStagger: .07, tubeStagger: .06, tubeFill: 1.0, tubeSettle: .6, colStagger: .05, colDur: .9, areaDur: 1.1, flowDur: 1.2, seg: .42 };
 const _liqJobs = new Set();
 const _liqElJobs = new WeakMap();   // 그림 하나 → 도는 일 하나(다시 들어오면 앞 일을 끝내고 새로)
 const _liqPageJobs = new Set();     // 화면 들어가기 카드 물(다른 화면으로 옮기면 한꺼번에 걷는다)
@@ -213,10 +215,15 @@ function liqColumn(el, k){
   const top = Math.min(...box.map(b => b.top)), bot = Math.max(...box.map(b => b.top + b.h)), H = bot - top;
   if (H < 2) return;
   const A0 = Math.min(11, H * .2), delay = LIQ_T.start + LIQ_T.colStagger * k;
+  // 배당 막대 위 금액 글자는 자기 막대가 거의 찼을 때 나타난다 — 빈 막대 위에 '9.9만'만 떠 있지 않게(2026-12-14 박자 정리)
+  const em = el.parentElement && el.matches && el.matches('.cb-divm-bar>i') ? el.parentElement.querySelector('em') : null;
+  const label = em && em.textContent ? em : null;
+  if (label) label.classList.add('lq-on');   // 글자 원래 나타남(cbFade, fill both)이 인라인 opacity 를 덮지 않게 끈다
   liqRun(el, {
     step(t){
       if (!el.isConnected) return false;
       const u = (t - delay) / LIQ_T.colDur;
+      if (label) label.style.opacity = Math.min(1, Math.max(0, (u - .7) / .25)).toFixed(3);
       if (u >= 1.4) return false;
       const fill = liqEaseIO(u), lev = bot - H * fill, A = u <= 0 ? 0 : A0 * (u < 1 ? Math.min(1, fill * 3) : (1.4 - u) / .4);   // 처음엔 잔잔하게, 다 차면 0.6초에 잦아든다
       box.forEach(b => {
@@ -225,12 +232,13 @@ function liqColumn(el, k){
         b.f.style.clipPath = `polygon(${pts.join(',')},100% ${b.h + 1}px,0 ${b.h + 1}px)`;
       });
     },
-    end(){ box.forEach(b => { b.f.style.clipPath = ''; }); },
+    end(){ box.forEach(b => { b.f.style.clipPath = ''; }); if (label) label.style.opacity = ''; },
   });
 }
 
 // ── D 면: 그래프 아래 면을 바닥부터 물결진 수면으로 드러낸다. 면은 원래 옅어서(홈 .22→0) 차는 동안만 같은 모양 안에
-// 물 몸통(면 색, .lq-area-body)과 수면 선(.lq-area-crest)을 더 그리고, 다 차면 0.5초에 지운 뒤 잘라 낸 것과 함께 걷는다 ──
+// 물 몸통(면 색, .lq-area-body)과 수면 선(.lq-area-crest)을 더 그린다. 몸통은 차오르는 동안 함께 옅어져(다 찼을 때 28%만 남는다) 짧게 지운 뒤
+// 잘라 낸 것과 함께 걷는다 — 다 찬 뒤에 0.5초 옅어지면 마지막 장면이 '힘이 빠졌다'(2026-12-14 박자 정리) ──
 function liqSvgClip(svg){
   const NS = 'http://www.w3.org/2000/svg', id = 'lq-clip-' + (++_liqUid);
   const cp = document.createElementNS(NS, 'clipPath'), p = document.createElementNS(NS, 'path');
@@ -268,7 +276,7 @@ function liqArea(area){
       }
       const poly = line + `L${x1.toFixed(1)},${(bot + 2).toFixed(1)}L${x0.toFixed(1)},${(bot + 2).toFixed(1)}Z`;
       c.p.setAttribute('d', poly); body.setAttribute('d', poly); crest.setAttribute('d', line);
-      g.setAttribute('opacity', u < 1 ? '1' : ((1.25 - u) / .25).toFixed(3));
+      g.setAttribute('opacity', (u < 1 ? 1 - .72 * liqEaseIO(u) : .28 * (1.25 - u) / .25).toFixed(3));
     },
     end(){ area.removeAttribute('clip-path'); c.cp.remove(); shape.cp.remove(); g.remove(); },
   });

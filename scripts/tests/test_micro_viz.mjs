@@ -147,7 +147,12 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   assert.match(v.sharpe, /<i style="width:35\.67%"><\/i><\/span><i class="is-tick" style="left:33\.33%"><\/i>/, '샤프 0~3, 눈금 1')
   assert.match(v.mdd, /--viz-c:var\(--dn\)/)
   assert.match(v.mdd, /<i style="width:50%"><\/i><\/span><i class="is-tick" style="left:7%"><\/i>/, '최대 낙폭 0~20% 깊이 막대, 눈금 = 지금 깊이')
-  assert.equal(v.flow, undefined, '순입금은 그림 없음(아래 넣은 돈과 값 변동과 같은 내용)')
+  assert.equal(v.mwr, '', '내 돈 수익률 값이 없으면 그 칸 그림 없음')
+  // 내 돈 수익률(2026-12-14 사용자 결정 — '순입금' 칸 자리) — 같은 눈금, 막대 = 내 돈 수익률(강조색), 회색 눈금 = 왼쪽 수익률
+  const vm2 = ctx.cbPerfKpiViz(real, 0.05)
+  assert.match(vm2.mwr, /--viz-c:var\(--acc\)/)
+  assert.match(vm2.mwr, /<i style="left:28\.7%;width:46\.3%"><\/i>[\s\S]*<i class="is-tick" style="left:100%;background:var\(--t3\)"><\/i>/, '같은 눈금(−3.1%~+7.7%), 회색 눈금 = 시간가중 수익률')
+  assert.equal(ctx.cbPerfKpiViz(real, 0.2).twr.includes('width:71.3%'), false, '내 돈 수익률이 더 크면 네 칸 모두 그 눈금으로')
   assert.match(ctx.cbPerfKpiViz({ ...real, st: { ...real.st, mdd: -0.35 } }).mdd, /<i style="width:100%">/, '20% 보다 깊으면 그 깊이가 끝')
   const mo = ctx.cbPerfKpiViz({ mode: 'monthly', st: { cum: 0.05, mdd: 0, now: 0, vol: null, sharpe: null }, pts: [{ b: { 'S&P 500': 0.02, KOSPI: null } }] })
   assert.ok(mo.twr && mo.sp, '월말 기록이어도 수익률·지수 막대')
@@ -157,10 +162,11 @@ const noText = (html, what) => assert.doesNotMatch(html.replace(/<[^>]*>/g, ''),
   assert.equal(Object.keys(ctx.cbPerfKpiViz({ mode: 'none' })).length, 0, '기록이 없으면 그림 없음')
   for (const h of Object.values(v)) noText(h, '성과 지표 칸')
   // 지표 줄 연결 — 칸(key)마다 그 칸의 그림
-  const perf = cobalt.slice(cobalt.indexOf('const pv=cbPerfKpiViz(real);'), cobalt.indexOf("],'is-perf');"))
+  const perf = cobalt.slice(cobalt.indexOf('const pv=cbPerfKpiViz(real, mwrOk?mwr:null);'), cobalt.indexOf("],'is-perf');"))
+  assert.ok(perf.length > 100, '지표 줄을 찾는다')
   const chunks = Object.fromEntries(perf.split("{key:'").slice(1).map(c => [c.slice(0, c.indexOf("'")), c]))
-  for (const k of ['twr', 'sp', 'ks', 'vol', 'sharpe', 'mdd']) assert.match(chunks[k], new RegExp(`viz:pv\\.${k},`), '성과 지표 ' + k)
-  assert.doesNotMatch(chunks.flow, /viz:/)
+  for (const k of ['twr', 'mwr', 'sp', 'ks', 'vol', 'sharpe', 'mdd']) assert.match(chunks[k], new RegExp(`viz:pv\\.${k},`), '성과 지표 ' + k)
+  assert.deepEqual(Object.keys(chunks), ['twr', 'mwr', 'sp', 'ks', 'vol', 'sharpe', 'mdd'], '내 돈 수익률은 수익률 바로 옆, 순입금 칸은 없다(2026-12-14)')
   assert.match(cobalt, /return \{mode:'daily', pts, st, days,/, '일별 수익률을 넘겨 변동성 칸이 다시 계산하지 않는다')
   assert.match(css, /\.pro-viz\.is-meter>\.is-zero\{[^}]*background:var\(--t3\)/, '0 세로선은 옅은 회색')
 }

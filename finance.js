@@ -776,6 +776,10 @@ function finGoalMonteCarlo(o){
   const n=Math.max(100,o.n||2000), months=Math.max(1,Math.round(Number(o.months)||0));
   const start=Math.max(0,Number(o.start)||0), monthly=Math.max(0,Number(o.monthly)||0), target=Number(o.target)||0;
   const sg=Math.max(0,Number(o.sigma)||0), mu=Number(o.mu)||0;
+  // 같은 입력이면 같은 결과(씨앗 고정)라 적어 두고 다시 쓴다 — 예전엔 목표 화면에 들어갈 때마다 2,000번을 새로 돌려 0.2초 멈칫했다(2026-12-14 움직임 PR).
+  const memo=finGoalMonteCarlo._memo||(finGoalMonteCarlo._memo=new Map());
+  const key=[n,months,start,monthly,target,sg,mu,o.seed||1].join('|');
+  if(memo.has(key)) return memo.get(key);
   const m0=Math.log(1+mu)/12, s0=sg/Math.sqrt(12), rnd=finMcRng(o.seed||1);
   // 그림용 점은 60개 안팎만 — 30년 목표(360개월)도 가볍게.
   const every=Math.max(1,Math.ceil(months/60)), marks=[];
@@ -793,9 +797,13 @@ function finGoalMonteCarlo(o){
     }
     if(v>=target) hit++;
   }
-  const q=(arr,p)=>{ const a=Array.from(arr).sort((x,y)=>x-y); return a[Math.min(a.length-1,Math.max(0,Math.floor(p*(a.length-1))))]; };
-  const pts=marks.map((m,i)=>({m,p10:q(at[i],.1),p50:q(at[i],.5),p90:q(at[i],.9),paid:start+monthly*m}));
-  return {prob:target>0?hit/n:null, months, pts, final:pts[pts.length-1], n};
+  // 점마다 한 번만 정렬한다(숫자 배열 정렬 — 예전엔 10·50·90% 마다 세 번 정렬해 이것만 0.14초)
+  const q=(a,p)=>a[Math.min(a.length-1,Math.max(0,Math.floor(p*(a.length-1))))];
+  const pts=marks.map((m,i)=>{ const a=at[i].sort(); return {m,p10:q(a,.1),p50:q(a,.5),p90:q(a,.9),paid:start+monthly*m}; });
+  const out={prob:target>0?hit/n:null, months, pts, final:pts[pts.length-1], n};
+  if(memo.size>=40) memo.clear();
+  memo.set(key,out);
+  return out;
 }
 // 목표에 연결된 자산의 추정 연 변동성(0~) — 리스크 화면과 같은 식. 직접 입력은 알 수 없어 null, 현금은 0.
 function finGoalVol(goal){

@@ -764,6 +764,9 @@ def drop_bad_ticks(series):
     return s
 
 
+FX_SYM = 'KRW=X'
+
+
 def get_benchmark(p_tkrs=None, p_weights=None):
     """S&P 500, KOSPI(KODEX 200), and Portfolio 기간별(5D,1M,3M,6M,YTD,1Y) 시계열 반환"""
     result = {}
@@ -804,7 +807,9 @@ def get_benchmark(p_tkrs=None, p_weights=None):
 
     # S&P 500 index (^GSPC) + KOSPI index (^KS11) — 실제 지수 사용.
     # KR 종목은 .KS/.KQ 두 변형을 모두 내려받는다(잘못된 접미사는 NaN → drop_cols가 제거).
-    all_symbols = ['^GSPC', '^KS11']
+    # KRW=X(원/달러)는 성과 '같은 돈 비교'가 S&P 500 을 그날 환율로 원화 환산할 때만 쓴다(2026-12-14 사용자 결정).
+    # 지수가 아니라 행을 고르는 데 쓰지 않고, 포트폴리오 종목으로도 해석하지 않는다.
+    all_symbols = ['^GSPC', '^KS11', FX_SYM]
     for _t in tkrs_list:
         _base = _kr_base(_t)
         if _base:
@@ -940,7 +945,13 @@ def get_benchmark(p_tkrs=None, p_weights=None):
                         if not valid.empty:
                             resolved.append((col, weight, float(valid.iloc[0])))
 
-            labels, sp_data, kospi_data, portfolio_data = [], [], [], []
+            labels, sp_data, kospi_data, portfolio_data, fx_data = [], [], [], [], []
+            fx_base = None
+            if FX_SYM in period_df.columns:
+                _fx_valid = period_df[FX_SYM].dropna()
+                _fx_valid = _fx_valid[_fx_valid > 0]
+                if not _fx_valid.empty:
+                    fx_base = float(_fx_valid.iloc[0])
 
             for idx in indices:
                 dt = period_df.index[idx]
@@ -958,6 +969,11 @@ def get_benchmark(p_tkrs=None, p_weights=None):
                     kospi_data.append(round((val_kp / base_kp - 1) * 100, 2) if base_kp else 0)
                 else: kospi_data.append(0)
 
+                # 원/달러 — 구간 첫날 대비 %(지수와 같은 모양). 못 받은 날은 None(0 으로 지어내지 않음).
+                if fx_base:
+                    v_fx = period_df[FX_SYM].iloc[idx]
+                    fx_data.append(round((float(v_fx) / fx_base - 1) * 100, 3) if pd.notna(v_fx) and v_fx > 0 else None)
+
                 # 해석된 종목이 하나도 없으면 portfolio를 빈 배열로 둬(가짜 0% 방지)
                 # 프론트가 해당 소유주 라인을 생략하게 한다.
                 if resolved:
@@ -974,7 +990,8 @@ def get_benchmark(p_tkrs=None, p_weights=None):
                 'labels': labels,
                 'sp500': sp_data,
                 'kospi': kospi_data,
-                'portfolio': portfolio_data
+                'portfolio': portfolio_data,
+                'usdkrw': fx_data
             }
 
     except Exception as e:

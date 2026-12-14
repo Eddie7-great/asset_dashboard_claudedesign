@@ -96,7 +96,101 @@ const cuFn = cobalt.match(/function cbCountUp\(id\)\{[\s\S]*?\n\}/)[0];
 assert.match(cuFn, /_amountPrivacyEnabled\) return;/, '금액 가리기 중에는 숫자를 움직이지 않는다');
 assert.match(cuFn, /prefers-reduced-motion: reduce\)'\)\.matches\) return;/);
 assert.match(cuFn, /isConnected/, '재렌더로 사라진 요소는 건드리지 않는다');
+assert.match(cuFn, /^function cbCountUp\(id\)\{\n(?:\s*\/\/[^\n]*\n)*\s*if\(typeof cbRollNote==='function'\) cbRollNote\(/, '들어갈 때 끝 값을 먼저 적어 둔다(머무는 화면의 첫 저장도 굴러가게) — 가리기·움직임 줄이기 검사보다 앞');
 assert.equal((cobalt.match(/\n\s*cbCountUp\(id\);/g) || []).length, 2, '코발트·레거시 두 경로');
+
+// 박자(2026-12-14 '움직임 PR'): 0.3초 기다렸다(카드가 드러나 숫자 줄이 보일 때) 0.9초 동안 올린다.
+// 들어간 직후 그 칸이 다시 그려지면(배당) 같은 자리의 새 칸을 이어서 올린다 — 예전엔 끊겨 배당 합계는 올라가지 않았다.
+// 숫자 바뀜(같은 날, 시안 2): 새로고침·저장으로 '팔린' 다시 그리기에서만 바뀐 큰 숫자가 이전 값 → 새 값으로 0.7초 굴러간다.
+{
+  const block = cobalt.slice(cobalt.indexOf('function cbCountUpParts(text){'), cobalt.indexOf('// 화면을 옮길 때만 지우는 화면 안 상태'));
+  assert.match(block, /const CB_COUNT_UP_DELAY=300, CB_COUNT_UP_MS=900;/);
+  assert.match(block, /const CB_ROLL_MS=700, CB_ROLL_DELTA_MS=2800;/);
+  let now = 0, queue = [];
+  const chips = [], labRight = { v: 80 };
+  const lab = { offsetTop: 0, offsetHeight: 16, getBoundingClientRect: () => ({ left: 18 }) };
+  const host = { querySelectorAll: () => chips.filter(c => !c.gone), querySelector: sel => (sel === ':scope>small' ? lab : null), classList: { add() {} }, appendChild: c => chips.push(c) };
+  const el = (text, cls) => { const e = { textContent: text, isConnected: true, dataset: {}, parentElement: host, closest: () => host, offsetLeft: 10, offsetWidth: 180, offsetTop: 4, offsetHeight: 28, classList: new Set(cls || []) };
+    Object.defineProperty(e, 'childNodes', { get: () => [{ nodeType: 3 }] }); Object.defineProperty(e, 'firstChild', { get: () => ({ nodeType: 3 }) }); return e; };
+  const view = { id: 'view-cdash', els: [], classList: new Set(['active']), querySelectorAll: () => view.els };
+  view.classList.contains = view.classList.has;
+  const ctx = vm.createContext({ performance: { now: () => now }, requestAnimationFrame: f => { queue.push(f); return queue.length; }, matchMedia: () => ({ matches: false }),
+    setTimeout: () => 0, _amountPrivacyEnabled: false, currentOwner: '전체', getComputedStyle: () => ({ paddingRight: '18px' }),
+    document: { getElementById: id => id === view.id ? view : null, querySelector: sel => sel === '.view-section.active' ? view : null,
+      createRange: () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ right: labRight.v }) }),
+      createElement: () => ({ style: {}, setAttribute() {}, remove() { this.gone = true }, getBoundingClientRect() { return { left: 212 - this.textContent.length * 7 } } }) } });
+  vm.runInContext(block, ctx);
+  const run = ms => { const end = now + ms; while (now < end) { now += 16; const q = queue; queue = []; q.forEach(f => f(now)); } };
+  // ① 들어갈 때 올리기 — 기다리는 동안은 0, 끝은 원래 글자
+  view.els = [el('₩1,000,000'), el('62점')];
+  ctx.cbCountUp('cdash');
+  assert.equal(view.els[0].textContent, '₩0', '기다리는 동안 끝 값이 비치지 않게 0');
+  run(250); assert.equal(view.els[0].textContent, '₩0', '0.3초까지는 기다린다');
+  run(400); const mid = Number(view.els[0].textContent.replace(/\D/g, '')); assert.ok(mid > 0 && mid < 1000000, `0.3초 뒤부터 올라간다(${mid})`);
+  // 다시 그려 칸이 바뀌어도(같은 값) 새 칸을 이어서 올린다
+  const old0 = view.els[0]; old0.isConnected = false; view.els = [el('₩1,000,000'), el('63점')];
+  run(16); const cont = Number(view.els[0].textContent.replace(/\D/g, '')); assert.ok(cont > mid && cont < 1000000, '다시 그린 칸을 이어서 올린다');
+  assert.equal(view.els[1].textContent, '63점', '다시 그린 칸 값이 바뀌었으면(새 자료) 건드리지 않는다');
+  run(1200); assert.equal(view.els[0].textContent, '₩1,000,000');
+  // ② 숫자 바뀜 — 부호가 바뀌어도 기호·자릿수는 끝 값 모양
+  const a = ctx.cbRollValue('+₩1,000'), b = ctx.cbRollValue('−₩500');
+  assert.equal(a.v, 1000); assert.equal(b.v, -500); assert.equal(ctx.cbRollText(a, b, -250), '−₩250'); assert.equal(ctx.cbRollText(a, b, 400), '+₩400');
+  assert.equal(ctx.cbRollValue('62점').post, '점');
+  // ③ 팔리지 않은 다시 그리기(기간 버튼·필터)는 적어 두기만
+  queue = []; view.els = [el('₩2,000,000')]; ctx.cbRollAfter();
+  view.els = [el('₩2,100,000')]; ctx.cbRollAfter();
+  assert.equal(view.els[0].textContent, '₩2,100,000', '팔리지 않으면 굴리지 않는다'); assert.equal(queue.length, 0);
+  // 새로고침으로 팔리면 이전 값에서 굴러간다
+  ctx.cbRollArm('refresh'); view.els = [el('₩2,200,000')]; ctx.cbRollAfter();
+  assert.equal(view.els[0].textContent, '₩2,100,000', '이전 값에서 시작');
+  const chip = chips.at(-1); assert.ok(chip && !chip.gone, '첫 큰 금액 옆에 바뀐 만큼'); assert.equal(chip.textContent, '▲ ₩100,000'); assert.equal(chip.className, 'cb-roll-delta is-up');
+  assert.equal(chip.style.right, '18px', '칸 제목 줄 오른쪽 끝(자리를 밀지 않게 겹쳐 띄움)'); assert.equal(chip.style.top, '8px', '제목 줄 가운데');
+  run(350); const r1 = Number(view.els[0].textContent.replace(/\D/g, '')); assert.ok(r1 > 2100000 && r1 < 2200000);
+  // 새로고침 중 연달아 다시 그려도(같은 값) 같은 자리의 새 칸에 이어서 굴린다
+  view.els[0].isConnected = false; view.els = [el('₩2,200,000')]; ctx.cbRollAfter(); run(16);
+  const r2 = Number(view.els[0].textContent.replace(/\D/g, '')); assert.ok(r2 >= r1 && r2 < 2200000, '다시 그린 칸에서 이어서');
+  const chip2 = chips.at(-1); assert.ok(chip.gone && chip2 !== chip && !chip2.gone && /^-\d+ms$/.test(chip2.style.animationDelay), '표시도 옮겨 붙이고 지난 시간만큼 이어서');
+  run(800); assert.equal(view.els[0].textContent, '₩2,200,000', '0.7초 뒤 끝 값');
+  // 사람이 바뀐 다시 그리기·들어가기 중에는 굴리지 않는다
+  ctx.currentOwner = '본인'; view.els = [el('₩900,000')]; ctx.cbRollAfter(); assert.equal(view.els[0].textContent, '₩900,000', '소유주가 바뀌면 견주지 않는다');
+  view.classList.add('is-entering'); view.els = [el('₩950,000')]; ctx.cbRollAfter(); assert.equal(view.els[0].textContent, '₩950,000', '들어가기 중엔 올리기만');
+  view.classList.delete('is-entering'); ctx.cbRollArm('');
+  // 저장은 바로 다음 그리기 한 번만
+  labRight.v = 160; ctx.cbRollArm('save'); view.els = [el('₩1,000,000')]; ctx.cbRollAfter(); assert.equal(view.els[0].textContent, '₩950,000', '저장 직후 굴러간다');
+  assert.ok(chips.at(-1).gone, '제목 글자와 겹치면 바뀐 만큼은 띄우지 않는다'); labRight.v = 80;
+  assert.equal(vm.runInContext('_cbRoll.armed', ctx), '', '한 번 뒤 거둔다'); run(800);
+  // 들어간 뒤 다시 그리기 없이 머문 화면(보유 목록)도 첫 저장에서 굴러간다 — 들어갈 때 적어 둔 값과 견준다
+  view.id = 'view-holdings'; view.els = [el('₩500,000')]; ctx.cbCountUp('holdings'); run(1300);
+  ctx.cbRollArm('save'); view.els = [el('₩520,000')]; ctx.cbRollAfter(); assert.equal(view.els[0].textContent, '₩500,000', '들어갈 때 적어 둔 값에서 굴러간다'); run(800);
+  view.id = 'view-cdash';
+  // 움직임 줄이기·금액 가리기면 굴리지 않는다
+  ctx.matchMedia = () => ({ matches: true }); ctx.cbRollArm('refresh'); view.els = [el('₩1,100,000')]; ctx.cbRollAfter();
+  assert.equal(view.els[0].textContent, '₩1,100,000', '움직임 줄이기');
+  ctx.cbRollArm('');
+}
+assert.match(cobalt, /cbSyncFeedStatus\(\);\n[^\n]*\n\s*cbRollAfter\(\);/, 'cbRerender 끝에서 견준다');
+assert.match(cobalt, /manualRefresh = async function\(\.\.\.args\)\{[\s\S]*?cbRollArm\('refresh'\);[\s\S]*?finally\{ if\(_cbRoll\.armed==='refresh'\) cbRollArm\(''\); \}/, '새로고침(버튼·10분 자동) 동안만 팔고 끝나면 거둔다');
+assert.equal((read('core/holdings.js').match(/if\(typeof liveArmSave==='function'\)liveArmSave\([^)]*\)\)?;changeOwner\(currentOwner, ?null\)/g) || []).length, 5, '수정·삭제·되돌리기·추가/수정 창·매수/매도 — 다시 그리기 전에 판다');
+console.log('ok - count-up timing · number roll');
+
+// 움직임 시간·가속은 토큰만(2026-12-14 움직임 PR — 옛 CSS 약 30곳의 .15s/.2s/.3s·기본 ease 를 토큰으로 바꿨다).
+// 남겨 둔 예외: 움직임 줄이기 규칙(.01ms), 로그인 화면 순서(결정된 ms 값, 위에서 따로 시험), 로딩 화면 고리(무한 반복).
+{
+  const bad = []
+  for (const f of ['style.css', 'workspace-ui.css', 'etf-explorer.css']) {
+    const css = read(f).replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      const sel = m[1].trim()
+      if (/login|^\*,\*::before|boot-dots/.test(sel)) continue
+      for (const d of m[2].split(';')) {
+        const dm = d.match(/^\s*(transition|animation)(-duration|-delay)?\s*:(.*)$/s); if (!dm) continue
+        const v = dm[3].replace(/var\([^()]*(\([^()]*\))?[^()]*\)/g, '').replace(/calc\([^()]*\)/g, '')
+        if (/(^|[\s,(])\d*\.?\d+m?s\b/.test(v) || /(^|[\s,])(ease|ease-in|ease-out|ease-in-out|cubic-bezier\()/.test(v)) bad.push(`${f} ${sel.slice(-50)} → ${d.trim().slice(0, 70)}`)
+      }
+    }
+  }
+  assert.deepEqual(bad, [], '움직임 시간·가속을 숫자로 직접 쓰지 않는다(:root 토큰)')
+}
 // 선 그리기는 들어갈 때만
 assert.match(block, /\.is-entering \.fin-nw-line\{stroke-dasharray:1;animation:cbDraw /);
 assert.match(read('finance.js'), /<path class="fin-nw-line" pathLength="1"/);
