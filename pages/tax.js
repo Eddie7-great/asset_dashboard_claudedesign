@@ -578,7 +578,7 @@ function cbRenderTax(){
         heroLab:'예상 세액', hero:cbKrw(genDue), heroTone:genDue>0?'var(--dn)':'var(--lab)',
         rows:[['실현손익', (genFgn>0?'+':'')+cbKrw(genFgn), cbUpDn(genFgn)],
           ...cbTaxBaseRows(taxSummary.buckets,'genFgn',taxSummary.foreignDeduction,'기본공제',`일반적인 해외주식 양도차익에서 소유주별 연 ${cbKrw(taxSummary.foreignDeduction)} 공제`),
-          [`<span data-tip="소유주별 실현손익에서 각자의 기본공제를 뺀 과세표준 합계${String(year)==='2026'?' · 2026년 한시 국내시장복귀계좌(RIA) 공제와 환헤지 상품 공제는 넣지 않았습니다 — 해당되면 실제 세금은 이보다 적습니다':''}">과세표준</span>`, cbKrw(genBase)],
+          [`<span data-tip="소유주별 실현손익에서 각자의 기본공제를 뺀 과세표준 합계입니다.${String(year)==='2026'?'\n2026년 한시 국내시장복귀계좌(RIA) 공제와 환헤지 상품 공제는 넣지 않았습니다 — 해당되면 실제 세금은 이보다 적습니다':''}">과세표준</span>`, cbKrw(genBase)],
           ['<span data-tip="양도소득세 20% + 지방소득세 2%">세율</span>', pct(taxSummary.foreignRate)]]}},
     {quiet:!(deductionUsePct>0)&&!(harvest.loss>0), card:{tone:'var(--warn)', title:'해외 기본공제', sub:isCurYear?'사용률 · 손실 상계 여력':'사용률',
         heroLab:'공제 사용률', hero:`${deductionUsePct.toFixed(1)}%`, heroTone:'var(--warn-tx)',

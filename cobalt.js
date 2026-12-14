@@ -155,7 +155,9 @@ function cbGainKRW(i){ return assetGainKRW(i); }
 
 function cbDisp(vKrw){
   const c = _dispCur, v = vKrw / cbRate(c);
-  return (v<0?'-':'') + curSymbol(c) + Math.abs(Math.round(v)).toLocaleString(c==='USD'?'en-US':'ko-KR');
+  // 음수는 '−'(U+2212) — cbKrw 와 같은 글자. '-' 는 줄을 바꿀 수 있는 자리라 말풍선에서 '-' 뒤로 금액이 꺾였다(2026-12-14)
+  const r = Math.round(v);
+  return (r<0?'−':'') + curSymbol(c) + Math.abs(r).toLocaleString(c==='USD'?'en-US':'ko-KR');
 }
 function cbSignDisp(vKrw){ return (Math.round(vKrw)>0?'+':'') + cbDisp(vKrw); }
 // 음수는 빼기 기호 '−'(U+2212) — 보유 표·세금 카드의 '−₩' 와 같은 글자(2026-12-13: 같은 카드에 '-₩300,000' 과 '−₩3,500,000' 이 섞였다).

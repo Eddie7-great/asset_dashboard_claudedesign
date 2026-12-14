@@ -236,10 +236,9 @@ function mnvAnalyze(data, row){
 
 // ── 그리기 ──
 function mnvChartSvg(view){
-  const {bars, off, cur, A} = view, n = bars.length, W = 1100, padL = 10, padR = 66;
+  const {bars, off, cur, A} = view, n = bars.length, W = 1100, padL = 10;
   const pre = view.pre || 'chs', noRs = !!view.noRs;
   const P = {price:{y:14,h:330}, vol:{y:378,h:70}, rs:noRs ? {y:448,h:0} : {y:482,h:90}};
-  const H = noRs ? 480 : 604, plotW = W-padL-padR, step = plotW/n, X = i => padL + (i+0.5)*step;
   const sl = arr => arr ? arr.slice(off) : [];
   const vcp = A.vcp, risk = view.risk;
   let lo = Math.min(...bars.map(b=>b.l)), hi = Math.max(...bars.map(b=>b.h));
@@ -247,8 +246,12 @@ function mnvChartSvg(view){
   if (risk && risk.stop>lo*0.85) lo = Math.min(lo, risk.stop);
   const padY = (hi-lo)*0.06 || hi*0.02; lo-=padY; hi+=padY;
   const Yp = v => P.price.y + (hi-v)/(hi-lo)*P.price.h;
-  const pTicks = chsTicks(lo,hi,5), pStep = pTicks.length>1 ? pTicks[1]-pTicks[0] : 1;
-  const pFmt = v => v.toLocaleString('ko-KR',{maximumFractionDigits: pStep>=1 ? 0 : pStep>=0.1 ? 1 : 2});
+  // 가격 눈금·눈금 칸 폭은 차트 공부와 같은 규칙(2026-12-14 — 눈금이 3개까지 줄고 큰 원화 가격이 칸 밖으로 잘렸다)
+  const pTicks = chsPriceTicks(lo, hi, P.price.h), pDig = chsTickDigits(pTicks);
+  const pFmt = v => v.toLocaleString('ko-KR',{minimumFractionDigits:pDig, maximumFractionDigits:pDig});
+  const padR = Math.max(66, Math.ceil(Math.max(0, ...pTicks.map(v=>pFmt(v).length))*7.6 + 16));
+  view.padR = padR;
+  const H = noRs ? 480 : 604, plotW = W-padL-padR, step = plotW/n, X = i => padL + (i+0.5)*step;
   const grid = (ticks, Y, fmt) => ticks.map(v=>`<line x1="${padL}" x2="${W-padR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="chs-grid"/><text x="${W-padR+8}" y="${(Y(v)+4).toFixed(1)}" class="chs-ax">${fmt(v)}</text>`).join('');
   const bw = Math.max(1, Math.min(7, step*0.62)), hollow = bw >= 4;
   // VCP 되돌림 — 고점에서 저점까지 옅은 상자 + 깊이 글자
@@ -984,16 +987,29 @@ function scrSectorHeat(rows){
     .sort((a,b)=>(b.rs??-1)-(a.rs??-1) || b.n-a.n || String(a.k).localeCompare(String(b.k)));
 }
 function scrSectorPick(k){ _scrSector = _scrSector===k ? '전체' : k; cbRenderScreen(); cbRestoreFilterFocus('cb-screen2','data-scr-heat',_scrSector==='전체'?k:_scrSector); }
+// 섹터 온도는 머리를 눌러 펼치고 접는다(2026-12-14 Eddie '섹터 온도 또한 마우스 클릭/재클릭으로 펼치고 접히게') — 처음엔 접힘, 고른 상태는 이 기기에 남긴다
+// (차트 공부 '지켜보는 종목'과 같은 방식). 접혀 있으면 머리 옆에 강한 순 앞 셋(과 고른 섹터)만 적는다.
+let _scrHeatOpen = (()=>{ try { return localStorage.getItem('scrHeatOpen')==='1'; } catch(e){ return false; } })();
+function scrHeatFold(open){
+  _scrHeatOpen = open==null ? !_scrHeatOpen : !!open;
+  try { localStorage.setItem('scrHeatOpen', _scrHeatOpen ? '1' : '0'); } catch(e){}
+  cbRenderScreen(); cbRestoreFilterFocus('cb-screen2','data-scr-heatfold','1');
+}
 function scrHeatHtml(all, asOf, kr){
   const W = kr ? '업종' : '섹터';
   const list = scrSectorHeat(all);
   if (!list.length) return '';
+  const head = sub => `<button type="button" class="cb-fold-head scr-heat-head" data-scr-heatfold="1" aria-expanded="${_scrHeatOpen}" onclick="scrHeatFold()"><span class="cb-panel-title">${W} 온도</span><i class="cb-fold-caret" aria-hidden="true"></i><small>${sub}</small></button>`;
+  if (!_scrHeatOpen){
+    const pick = _scrSector!=='전체' ? ` · 고른 ${W} ${cbEsc(cbSectorName(_scrSector))}` : '';
+    return `<div class="cb-panel scr-heat is-folded">${head(`강한 순 ${list.slice(0,3).map(o=>cbEsc(cbSectorName(o.k))).join(' · ')}${list.length>3?` 외 ${list.length-3}개`:''}${pick}`)}</div>`;
+  }
   const cols = [['sig','매수 · 매수 대기','up'],['hold','관망','acc'],['sell','매도 · 피하기','dn']];
   const cell = (o, [k,,tone]) => { const v = o[k], p = o.n ? v/o.n : 0;
     return `<span class="scr-heat-cell is-${tone}" style="--p:${Math.round(6+p*70)}%"><b class="cb-num">${v}</b><span class="cb-num">${Math.round(p*100)}%</span></span>`; };
   const rs = o => o.rs==null ? '<span class="scr-mut">—</span>' : `<span class="scr-heat-rs"><span class="scr-heat-rs-bar"><i style="width:${o.rs.toFixed(0)}%"></i></span><b class="cb-num">${o.rs.toFixed(0)}</b></span>`;
   return `<div class="cb-panel scr-heat">
-      <div class="scr-heat-head"><span class="cb-panel-title">${W} 온도</span><small>추세추종 판정을 ${W}마다 센 것${asOf?` · ${asOf.m}월 ${asOf.d}일 장 마감`:''} · ${all.length}종목 · 줄을 누르면 아래 표가 그 ${W}만 · 진할수록 그 ${W}에서 비중이 큼</small></div>
+      ${head(`추세추종 판정을 ${W}마다 센 것${asOf?` · ${asOf.m}월 ${asOf.d}일 장 마감`:''} · ${all.length}종목 · 줄을 누르면 아래 표가 그 ${W}만 · 진할수록 그 ${W}에서 비중이 큼`)}
       <div class="scr-heat-grid" role="group" aria-label="${W} 온도">
         <span class="scr-heat-th">${W} (강한 순)</span><span class="scr-heat-th r">종목</span>${cols.map(c=>`<span class="scr-heat-th">${c[1]}</span>`).join('')}<span class="scr-heat-th">평균 상대강도 순위</span>
         ${list.map(o=>`<div class="scr-heat-row${_scrSector===o.k?' is-on':''}${_scrSector!=='전체'&&_scrSector!==o.k?' is-dim':''}" role="button" tabindex="0" data-scr-heat="${cbEsc(o.k)}" aria-pressed="${_scrSector===o.k}" onclick="scrSectorPick('${cbEsc(o.k)}')"><b>${cbEsc(cbSectorName(o.k))}</b><span class="cb-num r scr-mut">${o.n}</span>${cols.map(c=>cell(o,c)).join('')}${rs(o)}</div>`).join('')}

@@ -89,9 +89,12 @@ const plain = v => JSON.parse(JSON.stringify(v))
   assert.doesNotMatch(ws, /chs-guide-item|chs-guide-grid/)
   assert.match(chart, /공부용 — 지난 가격을 요약한 것이라 매매 신호가 아닙니다/, "'공부용 — 매매 신호가 아니다' 문구 유지")
 
-  // 버튼 줄: 기간 버튼은 하나뿐이어도 그리고, 봉 단위 버튼은 맨 오른쪽(눌러도 자리가 움직이지 않게)
+  // 버튼 줄: 기간 버튼은 하나뿐이어도 그리고, 봉 단위 버튼이 앞·기간 버튼이 맨 오른쪽(2026-12-14 사용자 결정 '위치 스위치').
+  // 기간 버튼은 폭이 정해진 자리(.chs-ranges-slot) 안이라 기간 수가 바뀌어도 봉 단위 버튼이 움직이지 않는다
   // 겹쳐 그리기 버튼은 제목 아래 한 줄(2026-12-03 사용자 결정 — 버튼 7개라 한 줄이면 종목 이름이 잘렸다)
-  assert.match(chart, /<div class="chs-tools">\$\{ranges\}\$\{logBtn\}\$\{frames\}<\/div><\/div>\s*<div class="chs-show-row">\$\{priceHead\}<div class="chs-show-btns"><span>겹쳐 그리기<\/span>\$\{sel\}\$\{measBtn\}<\/div><\/div>/)
+  assert.match(chart, /<span class="chs-ranges-slot"><span class="owner-tabs chs-ranges"/)
+  assert.match(ws, /\.chs-ranges-slot\{[^}]*min-width:180px/)
+  assert.match(chart, /<div class="chs-tools">\$\{frames\}\$\{logBtn\}\$\{ranges\}<\/div><\/div>\s*<div class="chs-show-row">\$\{priceHead\}<div class="chs-show-btns"><span>겹쳐 그리기<\/span>\$\{sel\}\$\{measBtn\}<\/div><\/div>/)
   assert.doesNotMatch(chart, /rangeKeys\.length>1 \?/)
   // 200선 색은 무채색 토큰(라이트·다크 둘 다)
   assert.match(style, /--ma-120:#7aa892;--ma-200:#8a948e;/)

@@ -11,3 +11,4 @@ export const assets = base.assets.map(a => {
 export const ext = base.ext
 export const benchFor = base.benchFor
 export const divFor = base.divFor
+export const ohlcvFor = base.ohlcvFor

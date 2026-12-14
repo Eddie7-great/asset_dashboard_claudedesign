@@ -526,6 +526,41 @@ function chsTicks(lo, hi, count){
   const out = []; for (let v = Math.ceil(lo/step)*step; v <= hi+step*1e-6; v += step) out.push(+v.toFixed(10));
   return out;
 }
+// 가격 눈금(2026-12-14 Eddie '차트 Y축에 가격 세분화해서 보여줘. 어떨땐 보이고 어떨땐 안보이네') — 예전엔 '5칸 안팎'을 올림한 간격으로 잡아
+// 범위에 따라 눈금이 3개까지 줄었다(예: 130~185 → 20 간격, 140·160·180 셋). 이제 칸 높이에서 이름표 사이가 CHS_TICK_PX 이상인 가장 촘촘한 간격(1·2·2.5·5 × 10ⁿ).
+const CHS_TICK_PX = 26;
+function chsPriceTicks(lo, hi, h, minPx = CHS_TICK_PX){
+  if (!(hi > lo) || !(h > 0)) return chsTicks(lo, hi, 5);
+  const want = (hi-lo)*minPx/h, p = Math.pow(10, Math.floor(Math.log10(want)));
+  const step = [1,2,2.5,5,10].map(m=>m*p).find(v=>v >= want*(1-1e-9));
+  const out = []; for (let v = Math.ceil(lo/step)*step; v <= hi+step*1e-6; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+// 로그 눈금도 같은 기준 — 범위가 좁으면(위·아래 4배 안) 위 간격 중 가장 위쪽 두 눈금 사이가 minPx 이상인 것, 넓으면 1·1.2·1.5·2·2.5·3·4·5·6·8 × 10ⁿ 에서
+// 아래부터 앞 눈금과 minPx 이상 떨어진 것만. Y = 값 → 화면 높이. 예전 chsLogTicks(6개를 고르게 잡아 가까운 값으로)는 좁은 범위에서 눈금이 한두 개로 뭉쳤다.
+function chsLogTicksPx(lo, hi, Y, minPx = CHS_TICK_PX){
+  if (!(hi > lo) || !(lo > 0)) return [];
+  if (hi/lo < 4){
+    const p0 = Math.pow(10, Math.floor(Math.log10((hi-lo)/40)));
+    for (let p = p0; p <= hi; p *= 10) for (const m of [1,2,2.5,5]){
+      const st = m*p, top = Math.floor(hi/st)*st;
+      if (top-st >= lo && Y(top-st)-Y(top) >= minPx){ const out = []; for (let v = Math.ceil(lo/st)*st; v <= hi+st*1e-6; v += st) out.push(+v.toFixed(10)); return out; }
+    }
+    return [lo];
+  }
+  const nice = [1,1.2,1.5,2,2.5,3,4,5,6,8], out = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const m of nice){
+    const v = +(m*Math.pow(10, e)).toPrecision(6);
+    if (v < lo || v > hi) continue;
+    if (!out.length || Y(out[out.length-1]) - Y(v) >= minPx) out.push(v);
+  }
+  return out;
+}
+// 눈금 이름표의 소수 자릿수 — 모든 눈금이 정수가 되는 가장 적은 자릿수(2.5 간격이 0자리로 반올림돼 '142.5'가 '143'으로 보이지 않게)
+function chsTickDigits(ticks){
+  for (let d = 0; d < 4; d++) if (ticks.every(v=>Math.abs(v*Math.pow(10,d) - Math.round(v*Math.pow(10,d))) < 1e-6)) return d;
+  return 4;
+}
 function chsDate(t){ const d = new Date(t*1000); return {y:d.getUTCFullYear(), m:d.getUTCMonth()+1, d:d.getUTCDate()}; }
 function chsPath(vals, X, Y){
   let d = '', pen = false;
@@ -575,15 +610,12 @@ function chsChartSvg(view){
   // 옵션 가격대가 있으면 가격 눈금 칸을 넓혀 이름표('맥스페인 360.0')를 축 옆에 붙인다(차트 위에 겹치지 않게)
   const show0 = view.show || _chsShow, opt0 = show0.ev && view.ev && view.ev.options, last0 = bars[bars.length-1].c;
   const optAny = !!opt0 && ['callWall','putWall','maxPain'].some(k=>opt0[k]>0 && Math.abs(opt0[k]/last0-1)*100 <= CHS_OPT_RANGE);
-  const n = bars.length, W = 1100, padL = 10, padR = optAny ? CHS_OPT_PADR : 66;
-  view.padR = padR;
+  const n = bars.length, W = 1100, padL = 10;
   // 비율 차트는 거래량이 없어 그 자리를 가격 칸이 쓴다
-  // 날짜 눈금은 가격(+거래량) 칸 바로 아래 축(axY) — 보조지표(RSI·MACD)는 그 아래
-  const P = view.ratio ? {price:{y:14,h:350}, vol:{y:364,h:0}, rsi:{y:424,h:86}, macd:{y:542,h:64}} : {price:{y:14,h:290}, vol:{y:312,h:52}, rsi:{y:424,h:86}, macd:{y:542,h:64}};
-  const axY = P.vol.y + P.vol.h + 2;
-  // 차트 연습 문제(view.blank)는 가린 봉 수만큼 오른쪽에 빈 칸을 남긴다
-  const H = 614, plotW = W-padL-padR, step = plotW/(n + (view.blank||0));
-  const X = i => padL + (i+0.5)*step;
+  // 날짜 눈금은 가격(+거래량) 칸 바로 아래 축(axY) — 보조지표(RSI·MACD)는 그 아래.
+  // 2026-12-14 Eddie 'RSI, MACD, 거래량 지표의 세로 폭을 줄이고 그만큼 차트를 키워줘' — 거래량 52→40·RSI 86→62·MACD 64→48, 가격 290→350(전체 높이 그대로)
+  const P = view.ratio ? {price:{y:14,h:398}, vol:{y:412,h:0}, rsi:{y:464,h:62}, macd:{y:558,h:48}} : {price:{y:14,h:350}, vol:{y:372,h:40}, rsi:{y:464,h:62}, macd:{y:558,h:48}};
+  const axY = P.vol.y + P.vol.h + 2, H = 614;
   const sl = arr => arr.slice(off);
   const ma = CHS_MA.map(m=>({...m, vals:sl(ind.ma[m.n])}));
   // 가격 칸 — 고가·저가와 보이는 이동평균·평균 매입가를 모두 담는 범위
@@ -610,13 +642,20 @@ function chsChartSvg(view){
     const L = Math.log(lo), Hh = Math.log(hi), pad = (Hh-L)*0.06 || 0.02, l2 = L-pad, h2 = Hh+pad;
     Yp = v => P.price.y + (h2-Math.log(Math.max(v, 1e-9)))/(h2-l2)*P.price.h;
     Yinv = y => Math.exp(h2 - (y-P.price.y)/P.price.h*(h2-l2));
-    pTicks = chsLogTicks(Math.exp(l2), Math.exp(h2), 6);
+    pTicks = chsLogTicksPx(Math.exp(l2), Math.exp(h2), Yp);
   } else {
     const padY = (hi-lo)*0.06 || hi*0.02; lo-=padY; hi+=padY;
     Yp = v => P.price.y + (hi-v)/(hi-lo)*P.price.h;
     Yinv = y => hi - (y-P.price.y)/P.price.h*(hi-lo);
-    pTicks = chsTicks(lo,hi,5);
+    pTicks = chsPriceTicks(lo, hi, P.price.h);
   }
+  const pDig = chsTickDigits(pTicks), pFmt = v => v.toLocaleString('ko-KR',{minimumFractionDigits:pDig, maximumFractionDigits:pDig});
+  // 가격 눈금 칸 폭 — 큰 원화 가격('1,250,000')이 칸 밖으로 잘리지 않게 가장 긴 이름표 폭에 맞춘다(옵션 이름표가 있으면 그 폭)
+  const padR = Math.max(optAny ? CHS_OPT_PADR : 66, Math.ceil(Math.max(0, ...pTicks.map(v=>pFmt(v).length))*7.6 + 16));
+  view.padR = padR;
+  // 차트 연습 문제(view.blank)는 가린 봉 수만큼 오른쪽에 빈 칸을 남긴다
+  const plotW = W-padL-padR, step = plotW/(n + (view.blank||0));
+  const X = i => padL + (i+0.5)*step;
   view.Yp = Yp; view.X = X; view.priceBox = {y:P.price.y, h:P.price.h};
   // 가격대별 거래량 — 가격 칸 오른쪽에서 왼쪽으로 뻗는 가로 막대(가장 긴 막대 = 칸 폭의 20%), 거래 가장 많은 칸은 강조색 + 점선
   let vpSvg = '';
@@ -637,8 +676,6 @@ function chsChartSvg(view){
       view.vpShown = vp;
     }
   }
-  const pStep = pTicks.length>1 ? Math.min(...pTicks.slice(1).map((v,k)=>v-pTicks[k])) : 1;
-  const pFmt = v => v.toLocaleString('ko-KR',{maximumFractionDigits: pStep>=1 ? 0 : pStep>=0.1 ? 1 : 2});
   const grid = (ticks, Y, fmt) => ticks.map(v=>`<line x1="${padL}" x2="${W-padR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="chs-grid"/><text x="${W-padR+8}" y="${(Y(v)+4).toFixed(1)}" class="chs-ax">${fmt(v)}</text>`).join('');
   const bw = Math.max(1, Math.min(9, step*0.62)), hollow = bw >= 5;
   const candles = bars.map((b,i)=>{
@@ -832,13 +869,15 @@ function chsHover(evt, pre='chs'){
     + row('RSI', v.ind.rsi[g]==null?'—':v.ind.rsi[g].toFixed(0))
     + ((v.show&&v.show.sig ? (v.ind.sig||[]).filter(x=>x.i===g) : []).map(x=>row('신호', x.kind==='buy'?(x.bottom?'▲ 바닥':'▲ 매수 후보'):'▼ 매도 후보', x.kind==='buy'?'is-up':'is-dn')).join(''))
     + ((v.ev&&v.show&&v.show.ev ? (v.ev.earnings||[]) : []).filter(e=>chsBarAt(v.allBars, e.date, frame)===g).map(e=>row('실적 발표', `EPS ${e.eps??'—'} · 예상 ${e.est??'—'}`, e.eps!=null&&e.est!=null?(e.eps>=e.est?'is-up':'is-dn'):'')).join(''))
-    + row('MACD', v.ind.macd.macd[g]==null?'—':chsNum(v.ind.macd.macd[g],cur==='KRW'||cur==='JPY'?'USD':cur));
+    + row('MACD', v.ind.macd.macd[g]==null?'—':chsNum(v.ind.macd.macd[g],cur==='KRW'||cur==='JPY'?'USD':cur))
+    + (pre==='chs' && !v.blank ? '<p class="chs-tip-foot">누른 채 끌면 구간 등락률</p>' : '');
   tip.hidden = false;
   const box = tip.parentElement.getBoundingClientRect(), px = evt.clientX-box.left;
   tip.style.left = (px > box.width*0.6 ? px - tip.offsetWidth - 14 : px + 14) + 'px';
 }
-// 구간 재기 — 버튼을 켜고 가격 칸에서 누른 채 끌면 누른 봉 ~ 지금 봉의 종가 사이 등락률·봉 수·날짜 수를 상자로 그린다.
-// 놓아도 상자는 남고, 다시 누르면 새로 잰다. 차트(종목·봉 단위·기간)가 바뀌면 지운다. 저장하지 않는다.
+// 구간 재기 — 차트에서 누른 채 끌면 누른 봉 ~ 지금 봉의 종가 사이 등락률·봉 수·날짜 수를 상자로 그린다.
+// 마우스는 버튼 없이 바로(2026-12-14 Eddie '구간 재기 클릭하지 않아도 차트에 마우스 드래그로'), 터치는 끌기가 차트 밀기라 '구간 재기' 버튼을 켤 때만
+// (버튼은 마우스가 없는 기기에서만 보인다). 놓아도 상자는 남고, 끌지 않고 한 번 누르면 지운다. 차트(종목·봉 단위·기간)가 바뀌면 지운다. 저장하지 않는다.
 let _chsMeasureOn = false, _chsMeas = null, _chsMeasDrag = false, _chsMeasBound = false;
 function chsMeasureKey(){ return [_chsTkr, _chsFrame, _chsRange, _chsPrac ? 'prac' : ''].join('|'); }
 function chsMeasureToggle(){
@@ -856,11 +895,12 @@ function chsMeasureIdx(evt){
 function chsMeasureBind(){
   if (_chsMeasBound) return; _chsMeasBound = true;
   document.addEventListener('pointerdown', e=>{
-    if (!_chsMeasureOn || e.button>0) return;
+    if ((!_chsMeasureOn && e.pointerType!=='mouse') || e.button>0) return;
     const hit = e.target.closest && e.target.closest('#cb-chart2 [data-chart-hit="chs"]'); if (!hit) return;
     const i = chsMeasureIdx(e); if (i==null) return;
     e.preventDefault();
-    _chsMeas = {a:i, b:i, key:chsMeasureKey()}; _chsMeasDrag = true; chsMeasureDraw();
+    // 누르는 동안은 봉 말풍선을 닫는다 — 끄는 동안 브라우저가 mousemove 를 보내지 않아 말풍선이 누른 자리에 남아 구간 상자 이름표를 가렸다
+    _chsMeas = {a:i, b:i, key:chsMeasureKey()}; _chsMeasDrag = true; chsHover(null); chsMeasureDraw();
   });
   document.addEventListener('pointermove', e=>{
     if (!_chsMeasDrag || !_chsMeas) return;
@@ -873,14 +913,14 @@ function chsMeasureBind(){
 function chsMeasureDraw(){
   const g = document.getElementById('chs-measure'), v = _chsView;
   if (!g) return;
-  if (!v || !_chsMeasureOn || !_chsMeas || _chsMeas.key!==chsMeasureKey() || !v.X || !v.Yp){ g.innerHTML = ''; return; }
+  if (!v || !_chsMeas || _chsMeas.key!==chsMeasureKey() || !v.X || !v.Yp){ g.innerHTML = ''; return; }
   const m = chsMeasure(v.bars, _chsMeas.a, _chsMeas.b);
   if (!m || m.a===m.b){ g.innerHTML = ''; return; }
   const cls = m.pct >= 0 ? 'is-up' : 'is-dn', x1 = v.X(m.a), x2 = v.X(m.b), ya = v.Yp(m.from), yb = v.Yp(m.to);
   const d1 = chsDate(v.bars[m.a].t), d2 = chsDate(v.bars[m.b].t), unit = (CHS_FRAMES[v.frame]||CHS_FRAMES.D).unit;
   const lab1 = `${m.pct>=0?'+':'−'}${Math.abs(m.pct).toFixed(1)}% · ${m.diff>=0?'+':'−'}${chsNum(Math.abs(m.diff), v.cur)}`;
   const lab2 = `${m.bars}봉 · ${m.days.toLocaleString('ko-KR')}일 · ${d1.y!==d2.y?`${d1.y}.`:''}${d1.m}/${d1.d} → ${d1.y!==d2.y?`${d2.y}.`:''}${d2.m}/${d2.d}`;
-  const bw = 208, box = v.priceBox || {y:14, h:290}, plotR = 1100-(v.padR||66);
+  const bw = 208, box = v.priceBox || {y:14, h:350}, plotR = 1100-(v.padR||66);
   const bx = Math.max(12, Math.min(plotR-bw-2, (x1+x2)/2-bw/2)), top = Math.min(ya, yb);
   const by = top-52 >= box.y ? top-52 : Math.min(box.y+box.h-44, Math.max(ya, yb)+10);
   g.innerHTML = `<rect x="${x1.toFixed(1)}" y="${top.toFixed(1)}" width="${(x2-x1).toFixed(1)}" height="${Math.max(1,Math.abs(yb-ya)).toFixed(1)}" class="chs-meas-box ${cls}"/>`
@@ -892,7 +932,7 @@ function chsMeasureDraw(){
   g.setAttribute('aria-label', `구간 ${lab1}, ${lab2}`);
 }
 function chsMeasureBtn(){
-  return `<div class="owner-tabs" role="group" aria-label="구간 재기"><button class="owner-btn${_chsMeasureOn?' active':''}" data-chs-measure="1" aria-pressed="${_chsMeasureOn}" onclick="chsMeasureToggle()" title="켜고 차트 위에서 누른 채 끌면 두 날짜 사이 등락률이 나옵니다">구간 재기</button></div>`;
+  return `<div class="owner-tabs chs-meas-touch" role="group" aria-label="구간 재기"><button class="owner-btn${_chsMeasureOn?' active':''}" data-chs-measure="1" aria-pressed="${_chsMeasureOn}" onclick="chsMeasureToggle()" title="켜고 차트 위에서 누른 채 끌면 두 날짜 사이 등락률이 나옵니다">구간 재기</button></div>`;
 }
 function chsOwner(o){ _chsOwner = o; cbRenderChart(); }
 function chsPick(t){ _chsTkr = t; _chsPickInfo = chsInfoFor(t); _chsSearchErr = null; cbRenderChart(); }
@@ -1355,6 +1395,14 @@ function chsPracRender(el){
 // 판정 규칙은 새로 만들지 않는다 — '읽는 법'의 판단 기준(추세 = 이동평균 넷 위·아래, RSI 70·30, MACD 대 시그널)과
 // 종목 찾기 목록(data/screener.json)의 추세추종 판정을 그대로 보여 준다. 일봉은 차트와 같은 캐시(_chsCache)를 쓴다.
 let _chsWatchTab = 'watch';
+// 지켜보는 종목 카드는 머리를 눌러 펼치고 접는다(2026-12-14 Eddie '지켜보는 종목 카드 클릭/재클릭으로 펼치고 접히게'). 처음엔 접힘,
+// 고른 상태는 이 기기에 남긴다(사이드바 접기 localStorage.sideCollapsed 와 같은 방식). 접혀 있는 동안은 일봉을 받지 않는다.
+let _chsWatchOpen = (()=>{ try { return localStorage.getItem('chsWatchOpen')==='1'; } catch(e){ return false; } })();
+function chsWatchFold(open){
+  _chsWatchOpen = open==null ? !_chsWatchOpen : !!open;
+  try { localStorage.setItem('chsWatchOpen', _chsWatchOpen ? '1' : '0'); } catch(e){}
+  chsWatchRefresh(); cbRestoreFilterFocus('cb-chart2','data-chs-wfold','1');
+}
 const _chsWatchBusy = new Set();
 const CHS_WATCH_CONC = 3;   // 일봉을 한 번에 받는 종목 수
 // 마지막 봉 기준 한 줄 읽기(순수 함수) — 차트의 chsReadings 와 같은 기준
@@ -1393,7 +1441,12 @@ function chsWatchMemo(t, v){
   window._watchlist = prev.map(w=>w.t===t ? {...w, memo} : w);
   chsWatchSave(prev);
 }
-function chsWatchTabPick(k){ _chsWatchTab = k==='hold' ? 'hold' : 'watch'; chsWatchRefresh(); cbRestoreFilterFocus('cb-chart2','data-chs-wtab',_chsWatchTab); }
+function chsWatchTabPick(k){
+  _chsWatchTab = k==='hold' ? 'hold' : 'watch';
+  // 접힌 채 탭을 누르면 그 탭으로 펼친다
+  if (!_chsWatchOpen){ _chsWatchOpen = true; try { localStorage.setItem('chsWatchOpen','1'); } catch(e){} }
+  chsWatchRefresh(); cbRestoreFilterFocus('cb-chart2','data-chs-wtab',_chsWatchTab);
+}
 function chsWatchOpen(t){ chsPick(t); const p = document.querySelector('#cb-chart2 .chs-panel'); if (p && p.scrollIntoView) p.scrollIntoView({block:'start', behavior:'smooth'}); }
 // 보이는 탭의 종목 일봉을 CHS_WATCH_CONC 개씩 받는다 — 받는 대로 카드만 다시 그린다(차트는 그대로)
 function chsWatchEnsure(tkrs){
@@ -1430,13 +1483,15 @@ function chsWatchCells(t){
 function chsWatchHtml(){
   const ownerF = _chsOwner==='전체' ? null : _chsOwner;
   const watch = chsWatchList(), hold = chsHoldings(ownerF);
-  const tab = _chsWatchTab;
+  const tab = _chsWatchTab, unfolded = _chsWatchOpen;
+  const tabs = `<div class="sim-view-tabs" role="group" aria-label="지켜보는 종목 종류">${[['watch',`관심 종목 ${watch.length}`],['hold',`내 보유 ${hold.length}`]].map(([k,l])=>`<button type="button" class="cb-btn" data-chs-wtab="${k}" aria-pressed="${unfolded&&tab===k}" onclick="chsWatchTabPick('${k}')">${l}</button>`).join('')}</div>`;
+  const head = `<div class="chs-watch-head"><button type="button" class="cb-fold-head" data-chs-wfold="1" aria-expanded="${unfolded}" aria-controls="chs-watch-body" onclick="chsWatchFold()"><span class="cb-panel-title">지켜보는 종목</span><i class="cb-fold-caret" aria-hidden="true"></i></button>${tabs}</div>`;
+  if (!unfolded) return `<div class="cb-panel chs-watch is-folded" id="chs-watch">${head}</div>`;
   if (tab==='watch' && watch.length && typeof scrLoad==='function' && _scr===undefined && !_scrBusy) scrLoad().then(()=>{ if (_scr!==undefined) chsWatchRefresh(); });
   // 국내 코드가 있으면 국내 대형주 300 목록도(2026-12-06 사용자 결정) — 그 안의 종목만 판정이 있다
   if (tab==='watch' && watch.some(w=>CHS_KR_CODE.test(w.t)) && typeof scrLoad==='function' && _scrKr===undefined && !_scrKrBusy) scrLoad('kr').then(()=>{ if (_scrKr!==undefined) chsWatchRefresh(); });
   chsWatchEnsure(tab==='watch' ? watch.map(w=>w.t) : hold.map(r=>r.tkr));
   const canSave = chsWatchCanSave();
-  const tabs = `<div class="sim-view-tabs" role="group" aria-label="지켜보는 종목 종류">${[['watch',`관심 종목 ${watch.length}`],['hold',`내 보유 ${hold.length}`]].map(([k,l])=>`<button type="button" class="cb-btn" data-chs-wtab="${k}" aria-pressed="${tab===k}" onclick="chsWatchTabPick('${k}')">${l}</button>`).join('')}</div>`;
   const name = (t, n) => `<td class="chs-w-name"><b>${cbEsc(t)}</b>${n && n!==t ? `<small title="${cbEsc(n)}">${cbEsc(n)}</small>` : ''}</td>`;
   const open = t => `<button type="button" class="chs-w-open" onclick="chsWatchOpen('${cbEsc(t)}')">차트 ›</button>`;
   let body;
@@ -1467,9 +1522,9 @@ function chsWatchHtml(){
     ? '판정은 종목 찾기 목록(S&P 500·나스닥 100)에 있는 종목만 · 200일선·RSI 는 차트 공부와 같은 계산 · 목록은 가족 공동 저장 · 차트 제목 옆 ☆ 로 넣고 뺍니다'
     : `가족이 가진 주식·ETF 전부${ownerF?` 중 ${cbEsc(ownerF)} 몫`:''} · 판정 규칙은 아래 '읽는 법'의 판단 기준 그대로(새 규칙 없음) · 공부용, 매매 신호 아님`;
   return `<div class="cb-panel chs-watch" id="chs-watch">
-      <div class="chs-watch-head"><span class="cb-panel-title">지켜보는 종목</span>${tabs}</div>
-      ${body}
-      <p class="chs-w-note">${note}</p>
+      ${head}
+      <div id="chs-watch-body">${body}
+      <p class="chs-w-note">${note}</p></div>
     </div>`;
 }
 function cbRenderChart(){
@@ -1508,8 +1563,9 @@ function cbRenderChart(){
   const frames = `<div class="owner-tabs chs-frames" role="group" aria-label="봉 단위">${Object.entries(CHS_FRAMES).map(([k,f])=>`<button class="owner-btn${k===frame?' active':''}" data-chs-frame="${k}" aria-pressed="${k===frame}" onclick="chsFramePick('${k}')">${f.label}</button>`).join('')}</div>`;
   const logBtn = `<div class="owner-tabs" role="group" aria-label="가격 눈금"><button class="owner-btn${_chsLog?' active':''}" data-chs-log="1" aria-pressed="${_chsLog}" onclick="chsLogToggle()" title="가격 눈금을 로그로 — 같은 % 움직임이 같은 높이">로그</button></div>`;
   const rangeKeys = Object.keys(F.ranges);
-  // 년봉은 '전체' 하나뿐이지만 그대로 그린다. 봉 단위 버튼은 맨 오른쪽에 둔다 — 기간 버튼 수가 바뀌어도 누른 자리에서 움직이지 않게
-  const ranges = `<div class="owner-tabs" role="group" aria-label="보이는 기간">${rangeKeys.map(k=>`<button class="owner-btn${k===_chsRange?' active':''}" data-chs-range="${k}" aria-pressed="${k===_chsRange}" onclick="chsRangePick('${k}')">${F.ranges[k][0]}</button>`).join('')}</div>`;
+  // 년봉은 '전체' 하나뿐이지만 그대로 그린다. 봉 단위 버튼이 앞, 기간 버튼이 맨 오른쪽(2026-12-14 Eddie '일봉~년봉과 기간 버튼 위치 스위치') —
+  // 기간 버튼 수가 바뀌어도 봉 단위 버튼이 누른 자리에서 움직이지 않게 기간 버튼은 가장 넓은 세 버튼 폭의 자리(.chs-ranges-slot) 안에 로그 옆으로 붙여 둔다
+  const ranges = `<span class="chs-ranges-slot"><span class="owner-tabs chs-ranges" role="group" aria-label="보이는 기간">${rangeKeys.map(k=>`<button class="owner-btn${k===_chsRange?' active':''}" data-chs-range="${k}" aria-pressed="${k===_chsRange}" onclick="chsRangePick('${k}')">${F.ranges[k][0]}</button>`).join('')}</span></span>`;
   let body, priceHead = '';
   if (!data){
     body = _chsErr[key]
@@ -1553,7 +1609,7 @@ function cbRenderChart(){
   const star = info.ratio ? '' : `<button type="button" class="chs-star${chsWatchHas(_chsTkr)?' is-on':''}" aria-pressed="${chsWatchHas(_chsTkr)}" onclick="chsWatchToggle('${cbEsc(_chsTkr)}','${cbEsc(info.name)}')" title="${chsWatchHas(_chsTkr)?'관심 종목에서 빼기':'관심 종목에 넣기'}"${chsWatchCanSave()?'':' disabled'}>${chsWatchHas(_chsTkr)?'★':'☆'}<span class="sr-only">관심 종목</span></button>`;
   el.innerHTML = `${chsWatchHtml()}<div class="cb-panel chs-panel${_chsMeasureOn?' is-measuring':''}">
       ${search}
-      <div class="chs-head"><div class="cb-panel-title">${chsFlag(info, data)}<span class="chs-name" title="${cbEsc(info.name)}">${cbEsc(info.name)}</span>${star}${info.name!==info.tkr&&!info.ratio?` <span class="chs-tkr">${cbEsc(info.tkr)}</span>`:''}${row?'<span class="chs-mine">보유</span>':''}${info.ratio?'<span class="chs-mine">비율</span>':''}${chsGuideBtn()}</div><div class="chs-tools">${ranges}${logBtn}${frames}</div></div>
+      <div class="chs-head"><div class="cb-panel-title">${chsFlag(info, data)}<span class="chs-name" title="${cbEsc(info.name)}">${cbEsc(info.name)}</span>${star}${info.name!==info.tkr&&!info.ratio?` <span class="chs-tkr">${cbEsc(info.tkr)}</span>`:''}${row?'<span class="chs-mine">보유</span>':''}${info.ratio?'<span class="chs-mine">비율</span>':''}${chsGuideBtn()}</div><div class="chs-tools">${frames}${logBtn}${ranges}</div></div>
       <div class="chs-show-row">${priceHead}<div class="chs-show-btns"><span>겹쳐 그리기</span>${sel}${measBtn}</div></div>
       ${body}
     </div>`;

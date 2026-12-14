@@ -1894,6 +1894,11 @@ button,input,select,textarea{font-family:var(--font-ui)}
 .fin-tree-name>.acct-kind-chip,.fin-tree-name>.acct-stale-chip{margin-left:8px}
 .fin-tree-caret{margin-left:8px;color:var(--dim);font-size:var(--fs-cap)}
 .acct-tree-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+/* 계좌 줄 이름·표식(증여계좌·시세 미조회)이 이름 칸보다 길면 잘지 않고 아랫줄로 — 1024px 에서 '시세 미조회 1 ▸'가 금액 위로 겹쳤다(2026-12-14 겹침 검사).
+   좁은 PC(≤1180px)는 휴대폰처럼 표식을 짧게('미조회 1') */
+.fin-tree.is-acct .fin-tree-row.is-acc>.fin-tree-name{flex-wrap:wrap;row-gap:4px;white-space:normal;height:auto;padding-top:6px;padding-bottom:6px}
+.fin-tree.is-acct .fin-tree-row.is-acc>.fin-tree-name>*{white-space:nowrap}
+@media(max-width:1180px){.fin-tree.is-acct .acct-stale-w{display:none}}
 .acct-tree-head .cb-btn{font-size:var(--fs-cap)}
 @media(max-width:768px){
   .fin-tree.is-acct .fin-tree-row>span:nth-child(n+3){display:none}
@@ -2400,6 +2405,8 @@ body{font-variant-numeric:tabular-nums}
 @media (max-width:1100px){.chs-head{flex-wrap:wrap}.chs-head .chs-tools{flex:1 1 auto}}
 .chs-tkr{color:var(--lab);font-weight:600;font-size:var(--fs-cap)}
 .chs-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* 기간 버튼 자리: 일봉(3개)·년봉(1개)으로 수가 바뀌어도 앞의 봉 단위 버튼이 움직이지 않게 가장 넓은 폭을 늘 차지(2026-12-14) */
+.chs-ranges-slot{display:flex;justify-content:flex-start;min-width:180px}
 .chs-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px}
 .chs-price b{font-size:var(--fs-kpi);font-weight:800}
 .chs-price .chs-cur{color:var(--lab);font-size:var(--fs-cap);font-weight:600}
@@ -2456,6 +2463,13 @@ body{font-variant-numeric:tabular-nums}
 /* 차트 공부 — 지켜보는 종목(관심 종목·내 보유 점검표, 2026-12-05 사용자 결정) */
 .chs-watch{margin-bottom:12px;padding:16px 18px}
 .chs-watch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.chs-watch.is-folded{padding-top:12px;padding-bottom:12px}
+.chs-watch.is-folded .chs-watch-head{margin-bottom:0}
+/* 접는 카드 머리(2026-12-14 Eddie '클릭/재클릭으로 펼치고 접히게' — 지켜보는 종목·섹터 온도). 머리는 진짜 button, 꺾쇠는 펼치면 아래·접으면 오른쪽 */
+.cb-fold-head{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;min-height:28px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cb-fold-caret{flex:none;width:7px;height:7px;margin:0 2px;border-right:1.5px solid var(--lab);border-bottom:1.5px solid var(--lab);transform:translateY(-2px) rotate(45deg);transition:transform var(--dur-fast) var(--ease-out)}
+.cb-fold-head[aria-expanded="false"] .cb-fold-caret{transform:rotate(-45deg)}
+.cb-fold-head:hover .cb-panel-title,.cb-fold-head:hover .cb-fold-caret{color:var(--acc-tx);border-color:var(--acc-tx)}
 .chs-watch-head .sim-view-tabs{margin:0}
 .chs-w-scroll{max-height:420px;overflow:auto}
 .chs-w-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-body)}
@@ -2796,7 +2810,7 @@ body{font-variant-numeric:tabular-nums}
 .cb-vc-vhead small i{display:inline-block;width:10px;height:6px;border-radius:var(--r-sm);margin:0 3px 0 6px;vertical-align:1px}
 .cb-vc-vrow{padding:6px 0;font-size:var(--fs-body)}
 .cb-vc-vhead .r,.cb-vc-vrow .r{text-align:right}
-.cb-vc-name{min-width:0;word-break:keep-all;overflow-wrap:anywhere;font-weight:600}
+.cb-vc-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .cb-vc-bars{display:flex;flex-direction:column;gap:3px}
 .cb-vc-bars>i{display:block;height:5px;border-radius:var(--r-sm)}
 i.est{background:var(--lab);opacity:.45}
@@ -2804,10 +2818,11 @@ i.real{background:var(--acc)}
 .cb-vc-corr-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px;font-size:var(--fs-body)}
 .cb-vc-corr-title small{font-size:var(--fs-cap);color:var(--lab)}
 .cb-vc-grid{display:grid;gap:3px;font-size:var(--fs-cap)}
-/* 열 이름은 비스듬히(칸이 좁아도 이름을 자르거나 중간에서 끊지 않는다) — 글 끝이 칸 가운데 아래에 닿는다 */
-.cb-vc-col{position:relative;height:96px;color:var(--lab);font-weight:700}
-.cb-vc-col>span{position:absolute;right:50%;bottom:6px;white-space:nowrap;line-height:1;transform-origin:right bottom;transform:rotate(40deg) translateX(0)}
-.cb-vc-rowh{color:var(--lab);font-weight:700;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere;align-self:center;padding-right:4px}
+/* 열 이름은 비스듬히, 글 끝이 칸 가운데 아래에 닿는다. 길면 116px(CB_CORR_LAB_MAX)에서 '…' + 마우스를 올리면 전체 이름(2026-12-14 —
+   긴 ETF 이름이 위 제목 줄까지 올라가 겹쳤다). 칸 높이 --vc-head 는 가장 긴 이름이 누운 높이(cbCorrHeadPx). 줄 이름도 한 줄 '…' */
+.cb-vc-col{position:relative;height:var(--vc-head,96px);color:var(--lab);font-weight:700}
+.cb-vc-col>span{position:absolute;right:50%;bottom:6px;max-width:116px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1;transform-origin:right bottom;transform:rotate(40deg) translateX(0)}
+.cb-vc-rowh{color:var(--lab);font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:132px;align-self:center;padding-right:4px}
 .cb-vc-cell{height:30px;display:flex;align-items:center;justify-content:center;border-radius:var(--r-sm);font-family:var(--font-num);font-variant-numeric:tabular-nums;color:var(--tx);font-weight:700}
 .cb-vc-cell.is-self{background:transparent;color:var(--dim);font-weight:500}
 .cb-vc-notes{margin-top:10px;display:flex;flex-direction:column;gap:3px;font-size:var(--fs-cap);color:var(--mut)}
@@ -3303,8 +3318,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-sw.is-opt{height:0;border-top:2px dashed var(--purple);background:none}
 /* 종목 찾기 섹터 온도(2026-12-06) — 칸 색 진하기 = 그 섹터 안 비중(--p) */
 .scr-heat{padding:18px 22px}
-.scr-heat-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px 12px}
-.scr-heat-head small{font-size:var(--fs-cap);color:var(--lab)}
+.scr-heat.is-folded{padding-top:12px;padding-bottom:12px}
+.scr-heat-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;width:100%}
+.scr-heat-head small{margin-left:auto;font-size:var(--fs-cap);color:var(--lab)}
 .scr-heat-grid{display:grid;grid-template-columns:minmax(130px,1.3fr) 56px repeat(3,minmax(96px,1fr)) minmax(150px,1.3fr);gap:6px 10px;align-items:center;margin-top:12px}
 .scr-heat-th{font-size:var(--fs-cap);color:var(--lab)}
 .scr-heat-th.r,.scr-heat-row .r{text-align:right}
@@ -3354,7 +3370,11 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-vp.is-below{fill:var(--up)}.chs-vp.is-above{fill:var(--dn)}.chs-vp.is-poc{fill:var(--acc);opacity:.5}
 .chs-vp-poc{stroke:var(--acc);stroke-dasharray:2 3;opacity:.7;stroke-width:1}
 .chs-vp-lab{fill:var(--acc);font-size:var(--fs-cap);font-weight:700}
-.chs-panel.is-measuring [data-chart-hit="chs"]{cursor:crosshair;touch-action:none}
+/* 구간 재기 — 마우스는 버튼 없이 끌면 바로(2026-12-14 Eddie), 버튼은 마우스가 없는 기기(끌기가 차트 밀기)에서만 */
+.chs-panel [data-chart-hit="chs"]{cursor:crosshair}
+.chs-panel.is-measuring [data-chart-hit="chs"]{touch-action:none}
+@media (hover:hover) and (pointer:fine){.chs-meas-touch{display:none}}
+.chs-tip .chs-tip-foot{display:block;margin:4px 0 0;padding-top:4px;border-top:1px solid var(--tipbd);color:color-mix(in srgb,var(--tiptx) 68%,transparent);line-height:1.5}
 .chs-measure{pointer-events:none}
 .chs-meas-box{fill-opacity:.13;stroke-opacity:.6;stroke-width:1}
 .chs-meas-box.is-up{fill:var(--up);stroke:var(--up)}.chs-meas-box.is-dn{fill:var(--dn);stroke:var(--dn)}

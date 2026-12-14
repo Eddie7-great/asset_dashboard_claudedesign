@@ -331,6 +331,16 @@ function cbCorrCellStyle(v){
   const a=Math.round(8+Math.min(1,Math.abs(v))*62);
   return `background:color-mix(in srgb, ${v>=0?'var(--acc)':'var(--warn)'} ${a}%, transparent)`;
 }
+// 상관표 비스듬한 열 이름 칸 높이 — 가장 긴 이름(최대 CB_CORR_LAB_MAX px 에서 '…')이 40° 로 누웠을 때의 높이만큼만.
+// 예전엔 96px 고정에 이름을 자르지 않아 긴 ETF 이름이 위 제목 줄까지 올라가 겹쳤다(2026-12-14). 글자 폭은 12px 굵은 글자 어림.
+const CB_CORR_LAB_MAX = 116;
+// 상관 숫자 — 음수는 '−'(U+2212), 말풍선·아래 '가장 따로 움직임' 줄이 같은 글자
+function cbCorrNum(v, d=2){ const r=+v.toFixed(d); return (r<0?'−':'')+Math.abs(r).toFixed(d); }
+function cbCorrHeadPx(names){
+  const w = s => [...String(s||'')].reduce((t,ch)=>t+(/[가-힣]/.test(ch)?12.5:/[A-Z0-9&%]/.test(ch)?8.6:/\s/.test(ch)?3.4:7),0);
+  const L = Math.min(CB_CORR_LAB_MAX, Math.max(0, ...names.map(w)));
+  return Math.ceil(L*Math.sin(40*Math.PI/180) + 12*Math.cos(40*Math.PI/180) + 10);
+}
 function cbVolCorrCardHtml(ownerF){
   const list=(typeof chsHoldings==='function'?chsHoldings(ownerF):[]).slice(0,CB_CORR_TOP);
   const head=cbProHead('종목마다 얼마나 흔들렸나',`<span>지난 1년 · 주식·ETF 상위 ${CB_CORR_TOP}종목</span>${cbNoteBtn('vc-note','<p>종목마다 거래되는 통화로 잽니다. 환율 움직임은 빠져 있습니다.</p><p>한국과 미국은 장 시간이 달라서 주 단위로 맞대어 봅니다.</p>')}`,"리스크 점수의 '추정 연 변동성'은 자산군 평균값입니다. 이 카드는 실제 일봉으로 지난 1년 동안 얼마나 오르내렸는지, 종목끼리 얼마나 함께 움직였는지를 잽니다.");
@@ -343,6 +353,8 @@ function cbVolCorrCardHtml(ownerF){
   const spx=cbRealVolFromCum(sel.data['S&P 500']), ksp=cbRealVolFromCum(sel.data['KOSPI']);
   const estOf=r=>{ const lev=cbLeveragedInverseMeta(r.ref); return (CB_VOL[cbCls(r.ref)]||0)*(lev?lev.mult:1)*100; };
   const name=r=>{ const us=cbCls(r.ref)==='us'; return us?r.tkr:(r.name||r.tkr); };
+  // 이름은 한 줄 — 길면 '…'로 줄이고 마우스를 올리면 전체 이름·티커(2026-12-14 Eddie '텍스트간 중첩 … 마우스 올리면 종목명')
+  const tipOf=r=>[...new Set([r.name,r.tkr].filter(Boolean))].join(' · ');
   const volRows=list.map(r=>({r, est:estOf(r), real:_chsCache[r.tkr]?cbRealVol(_chsCache[r.tkr].bars):null}));
   const vmax=Math.max(40,...volRows.map(x=>Math.max(x.est,(x.real||0)*100)));
   const bar=(v,cls)=>v==null?'':`<i class="${cls}" style="width:${Math.min(100,v/vmax*100).toFixed(1)}%"></i>`;
@@ -361,15 +373,15 @@ function cbVolCorrCardHtml(ownerF){
           <div><small>비교</small><b class="cb-vc-bench">S&amp;P ${pctTxt(spx==null?null:spx*100)} · KOSPI ${pctTxt(ksp==null?null:ksp*100)}</b><em>같은 기간 지수</em></div>
         </div>
         <div class="cb-vc-vhead" aria-hidden="true"><span>종목</span><span>연 변동성 <small><i class="est"></i>추정 <i class="real"></i>실제</small></span><span class="r">실제</span></div>
-        ${volRows.map(x=>`<div class="cb-vc-vrow"><span class="cb-vc-name" title="${cbEsc(x.r.name)}">${cbEsc(name(x.r))}</span><span class="cb-vc-bars">${bar(x.est,'est')}${bar(x.real==null?null:x.real*100,'real')}</span><b class="cb-num r">${x.real==null?(_chsErr[x.r.tkr]?'—':'…'):(x.real*100).toFixed(0)+'%'}</b></div>`).join('')}
+        ${volRows.map(x=>`<div class="cb-vc-vrow"><span class="cb-vc-name cb-tip-block" data-tip="${cbEsc(tipOf(x.r))}">${cbEsc(name(x.r))}</span><span class="cb-vc-bars">${bar(x.est,'est')}${bar(x.real==null?null:x.real*100,'real')}</span><b class="cb-num r">${x.real==null?(_chsErr[x.r.tkr]?'—':'…'):(x.real*100).toFixed(0)+'%'}</b></div>`).join('')}
       </div>
       <div class="cb-vc-corr">
         <div class="cb-vc-corr-title"><b>함께 움직인 정도</b><small>주간 수익률 상관 · 1 = 똑같이 · 0 = 따로 · −1 = 반대로 · 진할수록 같이 움직임</small></div>
-        ${ready.length>=2?`<div class="cb-vc-grid" style="grid-template-columns:minmax(64px,auto) repeat(${ready.length},minmax(0,1fr))" role="table" aria-label="종목 간 상관계수">
-          <span></span>${ready.map(r=>`<span class="cb-vc-col" title="${cbEsc(r.name)}"><span>${cbEsc(name(r))}</span></span>`).join('')}
-          ${ready.map(a=>`<span class="cb-vc-rowh" title="${cbEsc(a.name)}">${cbEsc(name(a))}</span>${ready.map(b=>{ const v=corrOf(a,b); return a===b?'<span class="cb-vc-cell is-self">—</span>':`<span class="cb-vc-cell cb-tip-block" style="${cbCorrCellStyle(v)}" data-tip="${cbEsc(name(a))} · ${cbEsc(name(b))} 상관 ${v==null?'자료 부족':v.toFixed(2)}">${v==null?'·':(Math.abs(v)<0.05?0:v).toFixed(1)}</span>`; }).join('')}`).join('')}
+        ${ready.length>=2?`<div class="cb-vc-grid" style="grid-template-columns:minmax(64px,auto) repeat(${ready.length},minmax(0,1fr));--vc-head:${cbCorrHeadPx(ready.map(name))}px" role="table" aria-label="종목 간 상관계수">
+          <span></span>${ready.map(r=>`<span class="cb-vc-col"><span class="cb-tip-block" data-tip="${cbEsc(tipOf(r))}">${cbEsc(name(r))}</span></span>`).join('')}
+          ${ready.map(a=>`<span class="cb-vc-rowh cb-tip-block" data-tip="${cbEsc(tipOf(a))}">${cbEsc(name(a))}</span>${ready.map(b=>{ const v=corrOf(a,b); return a===b?'<span class="cb-vc-cell is-self">—</span>':`<span class="cb-vc-cell cb-tip-block" style="${cbCorrCellStyle(v)}" data-tip="${cbEsc(name(a))}\n${cbEsc(name(b))}\n상관 ${v==null?'자료 부족':cbCorrNum(v)}">${v==null?'·':cbCorrNum(Math.abs(v)<0.05?0:v,1)}</span>`; }).join('')}`).join('')}
         </div>
-        <div class="cb-vc-notes">${hi?`<p><b>가장 같이 움직임</b> ${cbEsc(name(hi.a))} · ${cbEsc(name(hi.b))} <span class="cb-num">${hi.c.toFixed(2)}</span></p>`:''}${lo?`<p><b>가장 따로 움직임</b> ${cbEsc(name(lo.a))} · ${cbEsc(name(lo.b))} <span class="cb-num">${lo.c.toFixed(2)}</span></p>`:''}${avg!=null?`<p><b>평균</b> <span class="cb-num">${avg.toFixed(2)}</span> — ${avg>=.6?'대부분 같은 방향이라 함께 빠질 때 분산 효과가 작습니다':avg>=.3?'어느 정도 같이 움직입니다':'종목끼리 꽤 따로 움직입니다'}</p>`:''}</div>`
+        <div class="cb-vc-notes">${hi?`<p><b>가장 같이 움직임</b> ${cbEsc(name(hi.a))} · ${cbEsc(name(hi.b))} <span class="cb-num">${cbCorrNum(hi.c)}</span></p>`:''}${lo?`<p><b>가장 따로 움직임</b> ${cbEsc(name(lo.a))} · ${cbEsc(name(lo.b))} <span class="cb-num">${cbCorrNum(lo.c)}</span></p>`:''}${avg!=null?`<p><b>평균</b> <span class="cb-num">${cbCorrNum(avg)}</span> — ${avg>=.6?'대부분 같은 방향이라 함께 빠질 때 분산 효과가 작습니다':avg>=.3?'어느 정도 같이 움직입니다':'종목끼리 꽤 따로 움직입니다'}</p>`:''}</div>`
         :`<p class="cb-dd-empty" role="status">${pending?`일봉을 받는 중… (${ready.length}/${list.length})`:'일봉을 받지 못해 그릴 수 없습니다.'}</p>`}
       </div>
     </div>
