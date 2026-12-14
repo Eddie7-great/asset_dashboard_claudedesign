@@ -157,12 +157,19 @@ function cbPerfRealSvg(real, color, who){
   let dda=`M${X(0).toFixed(1)},${y0}`; pts.forEach((p,i)=>{ dda+=`L${X(i).toFixed(1)},${Yd(p.dd||0).toFixed(1)}`; }); dda+=`L${X(n-1).toFixed(1)},${y0}Z`;
   const xt=cbPerfTickIdx(n,7).map(i=>`<text x="${X(i).toFixed(1)}" y="${H1+14}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" class="pro-ax">${cbPerfKeyLab(pts[i].key)}</text>`).join('');
   window._cbProCharts.perf={W,H,x1:pl,x2:W-pr,y1:pt,y2:H,color,
+    sig:[who,real.mode,n,pts[0].key,last.key].join('|'),
+    // 구간 보기(2026-12-14 Eddie '1~5번까지 하자') — 그 구간만의 수익률, 같은 구간 S&P 500·KOSPI 와의 차이, 구간 안 가장 깊은 낙폭
+    range:(a,b)=>{ const r=cbPerfRangeStats(pts,a,b), gap=(lab,v)=>`<span>${lab} 대비<b class="cb-num" style="${cbGainStyle(v,v==null)}">${cbPerfPp(v)}</b></span>`;
+      return `<em>${cbRangeWhen(pts[a].key,pts[b].key,real.mode==='daily'?`${cbDaySpan(pts[a].key,pts[b].key)}일`:`${b-a}개월`)}</em>`
+        +`<b class="cb-num" style="${cbGainStyle(r.ret,false)}">${cbEsc(who)} ${cbPerfPct(r.ret)}</b>`
+        +gap('S&amp;P 500',r.gapSp)+gap('KOSPI',r.gapKs)
+        +`<span>구간 최대 낙폭<b class="cb-num" style="${cbGainStyle(r.dd,!r.dd)}">${r.dd?cbPerfPct(r.dd):'0%'}</b></span>`; },
     pts:pts.map((p,i)=>({x:X(i),y:Y(p.c)})),
     tip:k=>{ const p=pts[k], row=(sw,lab,v)=>`<span><i><i class="pro-xh-sw" style="${sw}"></i>${lab}</i><b class="cb-num" style="${cbGainStyle(v,v==null)}">${cbPerfPct(v)}</b></span>`;
       return `<em>${cbPerfKeyLong(p.key)}${p.live?' · 진행 중':''}</em>`+row(`background:${color}`,who,p.c)
         +row(`background:${CB_PERF_BENCH_COLOR['S&P 500']}`,'S&amp;P 500',p.b['S&P 500'])+row(`background:${CB_PERF_BENCH_COLOR.KOSPI}`,'KOSPI',p.b.KOSPI)
         +`<span>고점 대비<b class="cb-num" style="${cbGainStyle(p.dd,!p.dd)}">${p.dd?cbPerfPct(p.dd):'0%'}</b></span>`; }};
-  return `<div class="pro-chart" data-chart="perf" onmousemove="cbProHover(event,'perf')" onmouseleave="cbProHover(null,'perf')">`
+  return cbRangeBtn('perf')+`<div class="pro-chart${cbRangeCls('perf')}" data-chart="perf" data-range="perf" onmousemove="cbProHover(event,'perf')" onmouseleave="cbProHover(null,'perf')">`
     +`<svg viewBox="0 0 ${W} ${H}" class="pro-svg" role="img" aria-label="${cbEsc(who)} 누적 수익률 ${cbPerfPct(last.c)}, S&amp;P 500 ${cbPerfPct(last.b['S&P 500'])}">`
     +ticks.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--grid)"${Math.abs(v)<1e-9?' stroke-width="1.6"':''}/><text x="${pl-8}" y="${(Y(v)+4).toFixed(1)}" text-anchor="end" class="pro-ax">${v>0?'+':''}${Math.round(v*100)}%</text>`).join('')
     +xt
@@ -174,7 +181,21 @@ function cbPerfRealSvg(real, color, who){
     +`<line x1="${pl}" x2="${W-pr}" y1="${y0}" y2="${y0}" style="stroke:var(--bd2)"/><path class="pro-area" d="${dda}" style="fill:var(--dn);opacity:.26"/>`
     +`<text x="${pl-8}" y="${y0+4}" text-anchor="end" class="pro-ax">0%</text><text x="${pl-8}" y="${(Yd(ddMin)+4).toFixed(1)}" text-anchor="end" class="pro-ax">${Math.round(ddMin*100)}%</text>`
     +`<text x="${W-pr+8}" y="${y0+16}" class="pro-ax">고점 대비</text><text x="${W-pr+8}" y="${y0+32}" class="pro-ax">낙폭</text></svg>`
-    +cbProXhHtml('perf')+`</div>`;
+    +cbRangeHtml('perf')+cbProXhHtml('perf')+`</div>`;
+}
+// 누적 수익률 그래프의 두 점 사이(2026-12-14) — 누적 값 c 는 넣은 돈을 뺀 사슬이라 구간 수익률 = (1+c_b)/(1+c_a) − 1.
+// 지수도 같은 식이고, 차이는 %p. 낙폭은 구간 첫날을 고점으로 다시 잡아 구간 안에서만 잰다. 한쪽 값이 없으면 null('—').
+function cbPerfRangeStats(pts, a, b){
+  const seg=(x,y)=>x==null||y==null||!Number.isFinite(x)||!Number.isFinite(y)||!(1+x>0)?null:(1+y)/(1+x)-1;
+  const ret=seg(pts[a].c,pts[b].c), sp=seg(pts[a].b['S&P 500'],pts[b].b['S&P 500']), ks=seg(pts[a].b.KOSPI,pts[b].b.KOSPI);
+  let peak=null, dd=0;
+  for(let k=a;k<=b;k++){ const v=pts[k].c; if(v==null||!Number.isFinite(v)) continue; const x=1+v; peak=peak==null?x:Math.max(peak,x); if(peak>0&&x/peak-1<dd) dd=x/peak-1; }
+  return {ret, sp, ks, gapSp:ret!=null&&sp!=null?ret-sp:null, gapKs:ret!=null&&ks!=null?ret-ks:null, dd};
+}
+// '지금 보유 가정' 그래프의 두 점 사이(2026-12-14) — 선마다 누적 %(v)가 있어 구간 등락 = (1+v_b/100)/(1+v_a/100) − 1(소수).
+function cbPerfHoldRange(data, keys, a, b){
+  return keys.map(k=>{ const arr=data[k]||[], x=arr[a], y=arr[b];
+    return {key:k, r:x==null||y==null||!Number.isFinite(x)||!Number.isFinite(y)||!(1+x/100>0)?null:(1+y/100)/(1+x/100)-1}; });
 }
 // 월별 수익률 표 — 연도 × 12달 + 연간(이어 곱함), 연도마다 S&P 500 줄. 값은 reportTwrSeries 그대로(성과 지표·홈 '올해 수익률'과 같은 식).
 // 칸 진하기 = |수익률| ÷ 6%(넘으면 가장 진함). 기록 없는 달은 빈칸이다(0 으로 칠하지 않는다).
@@ -313,6 +334,13 @@ function cbRenderPerf(){
   const modeSeg=cbProSeg([['real','실제 기록'],['hold','지금 보유 가정']],mode,'cbPerfMode','perf-mode','그래프 기준');
   const legend=`<span class="pro-legend"><span><i style="background:${color}"></i>${cbEsc(ownerF||'가구 전체')}</span><span>${cbPerfSwatch({color:CB_PERF_BENCH_COLOR['S&P 500'],isBench:true,dash:'dot'},14)}S&amp;P 500</span><span>${cbPerfSwatch({color:CB_PERF_BENCH_COLOR.KOSPI,isBench:true,dash:true},14)}KOSPI</span></span>`;
   const tfSeg=cbProSeg(CB_PERF_TFS.map(t=>[t]),tf,'cbPerfTf','perf-tf','기간');
+  // '지금 보유 가정' 구간 보기(2026-12-14) — 이 그래프는 % 칸(0~100) 위 눈금이라 그 좌표로 등록한다(십자선은 cbPerfHover 가 따로 그린다)
+  window._cbProCharts.perfhold={W:100,H:100,x1:0,x2:100,y1:0,y2:100,
+    pts:labels.map((_,i)=>({x:N>1?i/(N-1)*100:50,y:0})),
+    sig:[tf,_cbTwrOwner,N,labels[0],labels[N-1]].join('|'), unhover:()=>cbPerfHide(),
+    range:(a,b)=>{ const rs=cbPerfHoldRange(sel.data||{},entities.map(e=>e.key),a,b);
+      return `<em>${cbRangeDay(labels[a])} → ${cbRangeDay(labels[b])} · ${b-a}거래일</em>`
+        +rs.map((r,k)=>{ const e=entities[k]; return `<span><i>${swatch(e,13)}${cbEsc(e.label)}</i><b class="cb-num" style="${cbGainStyle(r.r,r.r==null)}">${cbPerfPct(r.r)}</b></span>`; }).join(''); }};
   const holdBody=`
     <div class="cb-perf-chart-panel">
       <div class="cb-perf-legend">
@@ -320,16 +348,18 @@ function cbRenderPerf(){
         <span class="cb-perf-legend-hint">이름을 누르면 그 선만 진하게 · 그래프를 <span class="cb-hint-mouse">가리키면</span><span class="cb-hint-touch">누르면</span> 그날 수익률</span>
       </div>
       <!-- 휴대폰은 줄이는 대신 옆으로 밀어 본다(.cb-chart-scroll + .cb-perf-plot 최소 폭) — 1100 좌표계를 390px 에 줄이면 눈금·이름표가 4px 가 된다 -->
+      ${cbRangeBtn('perfhold')}
       <div class="cb-chart-scroll"><div class="cb-perf-plot">
       <div style="position:relative" onmouseleave="cbPerfHide()">
         ${cbMultiLineSvg(seriesArr, 1100, 220)}
-        <div style="position:absolute;top:0;bottom:0;left:${padLpct}%;right:${padRpct}%">
+        <div class="cb-perf-hits${cbRangeCls('perfhold')}" data-range="perfhold" style="position:absolute;top:0;bottom:0;left:${padLpct}%;right:${padRpct}%">
           <div id="cb-perf-guide" style="position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--acc);display:none;pointer-events:none"></div>
           ${N>0 ? labels.map((_,i)=>{
             const c = N>1 ? i/(N-1)*100 : 50, wc = N>1 ? 100/(N-1) : 100;
             const lft = Math.max(0, c-wc/2), rgt = Math.min(100, c+wc/2);
             return `<div data-chart-hit="perf:${i}" style="position:absolute;top:0;bottom:0;left:${lft}%;width:${(rgt-lft)}%;cursor:crosshair;touch-action:pan-x pan-y" onmousemove="cbPerfHover(event,${i})"></div>`;
           }).join('') : ''}
+          ${cbRangeHtml('perfhold')}
         </div>
       </div>
       <div class="cb-perf-xaxis" style="margin-left:${padLpct}%;margin-right:${padRpct}%">${cbPerfTickIdx(N).map(i=>`<span style="left:${(N>1?i/(N-1)*100:50).toFixed(2)}%">${cbEsc(labels[i])}</span>`).join('')}</div>
@@ -454,6 +484,8 @@ function cbPerfBarHtml(v, maxAbs, color){
 }
 function cbPerfHover(ev, idx){
   const d = window._cbPerfHover; if(!d) return;
+  // 구간을 끄는 동안은 그날 말풍선을 닫는다(구간 상자를 가렸다)
+  if (typeof _cbRangeDrag!=='undefined' && _cbRangeDrag){ cbPerfHide(); return; }
   const t = _cbPerfTipEl();
   const body = d.entities.map(e=>{
     const v = (d.data[e.key]||[])[idx];
@@ -461,7 +493,7 @@ function cbPerfHover(ev, idx){
       <span style="display:flex;align-items:center;gap:5px;color:var(--mut)">${cbPerfSwatch(e,13)}${cbEsc(e.label)}</span>
       <span class="cb-num" style="font-weight:700;${v==null?'color:var(--lab)':cbUpDn(v)}">${v==null?'—':(v>=0?'+':'')+Number(v).toFixed(1)+'%'}</span></div>`;
   }).join('');
-  t.innerHTML = `<div style="font-size:var(--fs-cap);color:var(--lab);margin-bottom:5px;font-weight:700">${cbEsc(d.labels[idx]||'')}</div>${body}`;
+  t.innerHTML = `<div style="font-size:var(--fs-cap);color:var(--lab);margin-bottom:5px;font-weight:700">${cbEsc(d.labels[idx]||'')}</div>${body}<p class="pro-xh-foot">누른 채 끌면 구간</p>`;
   t.style.display = 'block';
   const r = t.getBoundingClientRect(); const pad = 16;
   let x = ev.clientX + pad, y = ev.clientY + pad;

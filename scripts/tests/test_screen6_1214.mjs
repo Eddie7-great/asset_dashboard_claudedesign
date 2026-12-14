@@ -61,11 +61,12 @@ assert.match(svg, /view\.padR = padR/, '가격 이름표 폭에 맞춘 오른쪽
 assert.match(block(src, 'mnvChartSvg'), /chsPriceTicks\(lo, hi, P\.price\.h\)/, '추세추종 차트도 같은 눈금')
 
 // ── 3. 구간 재기: 마우스는 버튼 없이 누른 채 끌면, 터치는 버튼을 켰을 때만(끌면 화면이 움직여야 하므로) ──
-assert.match(src, /if \(\(!_chsMeasureOn && e\.pointerType!=='mouse'\) \|\| e\.button>0\) return;/)
+assert.match(src, /if \(e\.button>0\) return;/)
+assert.match(src, /if \(!chsMeasOn\(h\.pre\) && e\.pointerType!=='mouse'\) return;/, '종목 상세(trd)도 같은 규칙 — 2026-12-14 구간 보기 3번')
 assert.match(src, /class="owner-tabs chs-meas-touch"/)
 assert.match(ws, /@media \(hover:hover\) and \(pointer:fine\)\{\.chs-meas-touch\{display:none\}\}/, '마우스가 있는 화면에선 구간 재기 버튼을 숨긴다')
 assert.match(src, /누른 채 끌면 구간 등락률/, '가격 말풍선에 끄는 법 안내')
-assert.match(src, /_chsMeasDrag = true; chsHover\(null\);/, '끄는 동안 봉 말풍선을 닫는다(구간 이름표를 가리지 않게)')
+assert.match(src, /_chsMeasDrag = true; chsHover\(null, h\.pre\);/, '끄는 동안 봉 말풍선을 닫는다(구간 이름표를 가리지 않게)')
 
 // ── 4. 지켜보는 종목·섹터 온도 접기 — 처음엔 접힘, 머리 전체가 진짜 button(aria-expanded), 펼침 상태는 이 브라우저에만 ──
 assert.match(src, /localStorage\.getItem\('chsWatchOpen'\)==='1'/)

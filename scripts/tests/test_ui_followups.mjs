@@ -241,7 +241,7 @@ assert.match(cobaltSource, /const t30=cbInvestTrend\(hist, ownerF, new Date\(\),
   const hp = [{ x: 0 }, { x: 50 }, { x: 100 }]
   assert.deepEqual([tCtx.cbProNearest(hp, 10), tCtx.cbProNearest(hp, 30), tCtx.cbProNearest(hp, 90), tCtx.cbProNearest([], 50)], [0, 1, 2, -1], '십자선은 가장 가까운 날')
 }
-assert.match(cobaltSource, /class="pro-chart" data-chart="home" onmousemove="cbProHover\(event,'home'\)" onmouseleave="cbProHover\(null,'home'\)"/, '홈 추이 그래프에 마우스를 올리면 십자선과 날짜·금액 설명')
+assert.match(cobaltSource, /class="pro-chart\$\{cbRangeCls\('home'\)\}" data-chart="home" data-range="home" onmousemove="cbProHover\(event,'home'\)" onmouseleave="cbProHover\(null,'home'\)"/, '홈 추이 그래프에 마우스를 올리면 십자선과 날짜·금액 설명')
 assert.match(cobaltSource, /tip:k=>\{ const p=pts\[k\][\s\S]*cbDisp\(p\.v\)[\s\S]*전날보다/, '설명 상자: 날짜·금액·전날 대비·첫날 대비(금액 가리기 따르는 cbDisp)')
 assert.match(cobaltSource, /if \(id==='divm'\) cbVerifyDividendDataOnOpen\(\)/, '배당 관리 페이지 진입 때마다 데이터 캐시 검증')
 assert.match(scriptSource, /divCacheTickers_[\s\S]*tickers\.every\(t=>verified\.includes\(t\)\)/, '현재 보유 티커가 일일 배당 캐시에 모두 검증됐는지 확인')
@@ -991,9 +991,9 @@ for (const v of ['totalDue', 'genDue', 'isaDue']) assert.match(cobaltSource, new
   assert.doesNotMatch(cobaltSource, /left:9\.64%;right:1\.79%/, '마우스 칸 여백을 숫자로 박지 않는다(그래프 여백 60px 과 어긋났다)')
   assert.match(cobaltSource, /cb-gift-legend/, '증여 그래프 색 뜻(회색·초록·주황)은 범례로')
   // 홈 투자자산 추이: 넣은 뒤 칸 폭을 재서 다르면 그 그림만 다시 그린다
-  assert.match(cobaltSource, /function cbDashTrendSvg\(pts, fitW\)\{[\s\S]*?const W=fitW>0\?Math\.round\(fitW\):/, '추이 그림 폭 = 잰 칸 폭')
+  assert.match(cobaltSource, /function cbDashTrendSvg\(pts, fitW, opts\)\{[\s\S]*?const W=fitW>0\?Math\.round\(fitW\):/, '추이 그림 폭 = 잰 칸 폭')
   assert.match(cobaltSource, /const H=narrow\?200:Math\.round\(236\*W\/820\)/, 'PC 높이는 예전 비율 — 카드 높이 그대로')
-  assert.match(cobaltSource, /function cbDashTrendSvg\(pts, fitW\)\{[\s\S]*?const lo=Math\.max\(mn>=0\?0:-Infinity,Math\.floor\(\(mn-span\*0\.1\)\/step\)\*step\)/, "투자자산 추이 눈금은 0 밑으로 내려가지 않는다('−50억')")
+  assert.match(cobaltSource, /function cbDashTrendSvg\(pts, fitW, opts\)\{[\s\S]*?const lo=Math\.max\(mn>=0\?0:-Infinity,Math\.floor\(\(mn-span\*0\.1\)\/step\)\*step\)/, "투자자산 추이 눈금은 0 밑으로 내려가지 않는다('−50억')")
   assert.match(workspaceSource, /\.pro-attr-sum\{align-self:stretch;[^}]*border-top:1px solid var\(--bd2\)[^}]*\}\n\.pro-attr-sum~\.pro-attr-sum\{margin-left:-12px;padding-left:12px\}/, '손익 기여 합계 윗선은 세 칸이 한 줄(칸 사이 틈까지)')
   assert.match(cobaltSource, /if \(!\(d && d\.success\)\) throw new Error\('시세 서버가 답하지 않았습니다'\)/, "서버 실패를 '봉 개수 부족'으로 보이지 않는다")
   assert.doesNotMatch(cobaltSource, /<small>최신 조회 미확인 · 화면 가격은 이전 값일 수 있습니다\.<\/small>/, '시세 못 받은 종목마다 같은 문장을 되풀이하지 않는다')

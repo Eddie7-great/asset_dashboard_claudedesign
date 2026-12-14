@@ -252,6 +252,8 @@ function mnvChartSvg(view){
   const padR = Math.max(66, Math.ceil(Math.max(0, ...pTicks.map(v=>pFmt(v).length))*7.6 + 16));
   view.padR = padR;
   const H = noRs ? 480 : 604, plotW = W-padL-padR, step = plotW/n, X = i => padL + (i+0.5)*step;
+  // 구간 재기(chsMeasureDraw)가 쓰는 좌표 — 차트 공부와 같은 이름
+  view.X = X; view.Yp = Yp; view.priceBox = {y:P.price.y, h:P.price.h};
   const grid = (ticks, Y, fmt) => ticks.map(v=>`<line x1="${padL}" x2="${W-padR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="chs-grid"/><text x="${W-padR+8}" y="${(Y(v)+4).toFixed(1)}" class="chs-ax">${fmt(v)}</text>`).join('');
   const bw = Math.max(1, Math.min(7, step*0.62)), hollow = bw >= 4;
   // VCP 되돌림 — 고점에서 저점까지 옅은 상자 + 깊이 글자
@@ -305,6 +307,7 @@ function mnvChartSvg(view){
     ${panelLab(P.vol.y,'거래량 · 선은 50일 평균')}${vol}${vAvg}
     ${noRs ? '' : panelLab(P.rs.y,`RS선 · ${mnvBenchName(A.bk)} 대비(첫날 100)`) + rsSvg}
     <line id="${pre}-cross" x1="0" x2="0" y1="${P.price.y}" y2="${P.rs.y+P.rs.h}" class="chs-cross" style="display:none"/>
+    <g id="${pre}-measure" class="chs-measure"></g>
     <rect x="${padL}" y="${P.price.y}" width="${plotW}" height="${P.rs.y+P.rs.h-P.price.y}" fill="transparent" onmousemove="chsHover(event,'${pre}')" onmouseleave="chsHover(null,'${pre}')" data-chart-hit="chs"/>
   </svg>`;
 }
@@ -747,13 +750,15 @@ function cbRenderTrend(){
       <div class="trd-strip-row is-lights"><div class="trd-strip-lab">판단 신호</div><div class="trd-sl-grid">${V.lights.map(trdSignalHtml).join('')}</div></div>
       ${trdExtraHtml(A, risk, hasPivot, doc && doc.rows, _trdTkr, d)}
     </div>
-    <div class="cb-panel chs-panel">
-      <div class="chs-head"><div class="cb-panel-title">차트 <small class="trd-sub">50·150·200일선 · 살 자리(피벗)·손절선</small></div><div class="chs-tools">${ranges}</div></div>
+    <div class="cb-panel chs-panel${_trdMeasureOn?' is-measuring':''}">
+      <div class="chs-head"><div class="cb-panel-title">차트 <small class="trd-sub">50·150·200일선 · 살 자리(피벗)·손절선</small></div><div class="chs-tools">${chsMeasureBtn('trd')}${ranges}</div></div>
       <div class="chs-plot cb-chart-scroll"><div class="chs-plot-inner">${mnvChartSvg(_trdView)}<div id="trd-tip" class="chs-tip" hidden></div></div></div>
     </div>
     <details class="cb-panel trd-more"><summary>판단 근거 자세히 — 추세 조건 8개</summary>
       <ol class="mnv-checks">${A.tpl.checks.map(x=>`<li class="${x.pass===true?'is-ok':x.pass===false?'is-no':'is-na'}">${mnvCheckIcon(x.pass)}<span data-tip="${cbEsc(x.tip)}">${x.label}</span><em class="cb-num">${x.value}</em></li>`).join('')}</ol>
     </details>`;
+  // 차트를 누른 채 끌면 구간 등락률(차트 공부와 같은 도구, 2026-12-14 Eddie '1~5번까지 하자') — 다시 그려도 같은 종목·기간이면 상자를 다시 놓는다
+  chsMeasureBind(); chsMeasureDraw('trd');
 }
 
 // 가치투자 — 그레이엄·버핏·멍거. 타이밍(차트)은 보지 않는다.

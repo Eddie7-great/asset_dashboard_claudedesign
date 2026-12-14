@@ -412,6 +412,20 @@ function cbDrawdownStats(dd){
   const now=pts[pts.length-1].v;
   return {max:worst.v, at:worst.i, start, fallDays:worst.i-start, recoverDays:rec==null?null:rec-worst.i, now};
 }
+// 고점 대비 하락 그래프의 두 점 사이(2026-12-14) — 구간 첫날부터 고점을 다시 잡아 구간 안에서 가장 깊이 빠진 값(%)과 그 고점·바닥 위치,
+// 바닥 뒤 그 고점을 되찾기까지 걸린 거래일(구간 뒤 기록까지 본다, 못 찾으면 null). 누적 % 시리즈(cum)를 그대로 쓴다.
+function cbDrawdownRange(cum, a, b){
+  const idx=(cum||[]).map(v=>Number.isFinite(v)?1+v/100:null);
+  let peak=null, pk=-1, max=0, at=-1, atPeak=-1;
+  for(let i=a;i<=b&&i<idx.length;i++){ const x=idx[i]; if(x==null) continue;
+    if(peak==null||x>peak){ peak=x; pk=i; }
+    const d=peak>0?(x/peak-1)*100:0; if(d<max){ max=d; at=i; atPeak=pk; } }
+  if(peak==null) return null;
+  if(at<0) return {max:0, at:-1, peak:pk, recoverDays:null};
+  const goal=idx[atPeak]; let rec=null;
+  for(let i=at+1;i<idx.length;i++){ if(idx[i]!=null&&idx[i]>=goal-1e-12){ rec=i; break; } }
+  return {max, at, peak:atPeak, recoverDays:rec==null?null:rec-at};
+}
 function cbDrawdownCardHtml(ownerF){
   const key=ownerF||'전체', sel=benchData['1Y']||{labels:[],data:{}};
   const own=cbDrawdownSeries(sel.data[key]);
@@ -432,8 +446,24 @@ function cbDrawdownCardHtml(ownerF){
   const area=`M${X(0)},${Y(0)} `+own.map((v,i)=>v==null?'':`L${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('')+` L${X(n-1)},${Y(0)} Z`;
   const bst=bench.map(b=>({k:b.k,dash:b.dash,st:cbDrawdownStats(b.dd)}));
   const fmt=v=>v==null?'—':`${v.toFixed(1)}%`;
+  // 마우스를 올리면 그날 값(2026-12-14 — 예전엔 설명 상자가 없었다), 누른 채 끌면 구간의 가장 깊은 하락과 회복(성과·홈 그래프와 같은 구간 보기)
+  const day=cbRangeDay;
+  const pct=v=>v==null?'—':v>-0.05?'고점':`${v.toFixed(1)}%`;
+  window._cbProCharts.riskdd={W,H,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color,
+    sig:[key,n,labels[0],labels[n-1]].join('|'),
+    pts:own.map((v,i)=>({x:X(i),y:Y(v==null?0:v)})),
+    tip:i=>`<em>${day(labels[i])}</em><span><i><i class="pro-xh-sw" style="background:${color}"></i>${cbEsc(key==='전체'?'가구 전체':key)}</i><b class="cb-num"${own[i]!=null&&own[i]<-0.05?' style="color:var(--dn)"':''}>${pct(own[i])}</b></span>`
+      +bench.map(b=>`<span><i><i class="pro-xh-sw" style="background:${CB_PERF_BENCH_COLOR[b.k]}"></i>${b.k}</i><b class="cb-num"${b.dd[i]!=null&&b.dd[i]<-0.05?' style="color:var(--dn)"':''}>${pct(b.dd[i])}</b></span>`).join(''),
+    range:(a,b)=>{ const r=cbDrawdownRange(sel.data[key],a,b);
+      return `<em>${day(labels[a])} → ${day(labels[b])} · ${b-a}거래일</em>`
+        +(r&&r.max<-0.05?`<b class="cb-num" style="color:var(--dn)">구간 최대 하락 ${fmt(r.max)}</b>`
+          +`<span>${day(labels[r.peak])} 고점 → ${day(labels[r.at])} 바닥<b class="cb-num">${r.at-r.peak}거래일</b></span>`
+          +`<span>고점 회복<b class="cb-num">${r.recoverDays==null?'아직 회복 전':r.recoverDays+'거래일'}</b></span>`
+          :`<b class="cb-num">구간 안 하락 없음</b>`); }};
   return `<div class="cb-panel pro-p pro-c7 cb-dd-card">${head}
     <div class="cb-dd-legend"><span><i style="background:${color}"></i>${cbEsc(key==='전체'?'가구 전체':key)}</span>${bench.map(b=>`<span>${cbPerfSwatch({key:b.k,label:b.k,color:CB_PERF_BENCH_COLOR[b.k],isBench:true,dash:b.dash},16)}${b.k}</span>`).join('')}</div>
+    ${cbRangeBtn('riskdd')}
+    <div class="pro-chart cb-dd-chart${cbRangeCls('riskdd')}" data-chart="riskdd" data-range="riskdd" onmousemove="cbProHover(event,'riskdd')" onmouseleave="cbProHover(null,'riskdd')">
     <svg viewBox="0 0 ${W} ${H}" class="cb-dd-svg" role="img" aria-label="고점 대비 하락 그래프 — 가장 깊은 하락 ${fmt(st.max)}">
       ${ticks.map(v=>`<line x1="${pl}" x2="${W-pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" style="stroke:var(--grid)"/><text x="${pl-6}" y="${(Y(v)+4).toFixed(1)}" class="cb-dd-ax" text-anchor="end">${v}%</text>`).join('')}
       ${xt}
@@ -442,7 +472,7 @@ function cbDrawdownCardHtml(ownerF){
       <path d="${path(own)}" fill="none" stroke="${color}" stroke-width="2"/>
       <circle cx="${X(st.at).toFixed(1)}" cy="${Y(st.max).toFixed(1)}" r="4" fill="${color}" stroke="var(--modal-bg)" stroke-width="2"/>
       <text x="${Math.min(W-pr-4,X(st.at)+8).toFixed(1)}" y="${(Y(st.max)+4).toFixed(1)}" class="cb-dd-lab"${X(st.at)>W-120?' text-anchor="end"':''}>${fmt(st.max)}</text>
-    </svg>
+    </svg>${cbRangeHtml('riskdd')}${cbProXhHtml('riskdd')}</div>
     ${bst.some(b=>b.st)?`<table class="pro-t cb-dd-table"><thead><tr><th>같은 기간 지수</th><th>최대 낙폭</th><th>회복</th><th>고점 대비 지금</th><th>${cbEsc(key==='전체'?'우리 집':key)}과 비교</th></tr></thead><tbody>${bst.filter(b=>b.st).map(b=>{ const gap=st.max-b.st.max; return `<tr><td>${b.k}</td><td style="color:var(--dn)">${fmt(b.st.max)}</td><td>${b.st.recoverDays==null?'회복 전':b.st.recoverDays+'거래일'}</td><td>${b.st.now<-0.05?fmt(b.st.now):'고점'}</td><td>${Math.abs(gap)<0.05?'비슷하게 빠짐':gap>0?`지수가 ${Math.abs(gap).toFixed(1)}%p 더 빠짐`:`${cbEsc(key==='전체'?'우리 집':key)}이 ${Math.abs(gap).toFixed(1)}%p 더 빠짐`}</td></tr>`; }).join('')}</tbody></table>`:''}
   </div>`;
 }
