@@ -1,5 +1,5 @@
 // 물 움직임(2026-12-13 사용자 결정 — '꾸물꾸물' 시안 C 빼고 전부, 같은 모양 그림은 다른 화면도 같게) — pages/liquid.js.
-// 들어올 때 한 번만 물처럼 차오르고 4초 안에 멈춘다(2026-12-14 '전혀 안 보인다' → 카드가 드러난 뒤 시작·더 길게). 화면 들어가기는 카드마다 물이 차오른다(B안). 물 끝은 실제 값을 넘지 않고, 멈춘 모양은 원래 그림 그대로(clip-path 를 걷는다).
+// 들어올 때 한 번만 물처럼 차오르고 2.5초 안에 멈춘다(2026-12-14 '전혀 안 보인다' → 더 길게 → 같은 날 '움직임 PR' 박자 정리: 카드가 드러나는 중 0.4초에 이어서 시작·짧게). 화면 들어가기는 카드마다 물이 차오른다(B안). 물 끝은 실제 값을 넘지 않고, 멈춘 모양은 원래 그림 그대로(clip-path 를 걷는다).
 // 움직임 줄이기면 아무것도 하지 않고, 할 일이 없으면 rAF 시계를 멈춘다(유리판 위 계속 움직임은 비싸다).
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -76,8 +76,8 @@ const polyYs = cp => [...cp.matchAll(/% (-?[\d.]+)px/g)].map(m => +m[1])
   assert.ok(maxX <= 120 + 1e-9, `물 끝이 막대 길이(120)를 넘었다: ${maxX}`)
   assert.ok(maxX > 100, '물이 끝까지 차오른다')
   assert.equal(fill.style.clipPath, '', '멈춘 모양은 원래 막대 그대로')
-  assert.ok(frames / 60 > c.LIQ_T.start + c.LIQ_T.tubeFill, '카드가 드러난 뒤 시작해 천천히 찬다(카드에 가려 안 보이던 문제)')
-  assert.ok(frames / 60 < 4, `4초 안에 멈춘다(${(frames / 60).toFixed(2)}초)`)
+  assert.ok(frames / 60 > c.LIQ_T.start + c.LIQ_T.tubeFill, '카드가 드러나는 중에 이어서 시작해 찬다')
+  assert.ok(frames / 60 < 2.5, `2.5초 안에 멈춘다(${(frames / 60).toFixed(2)}초)`)
   assert.equal(c.__pending(), 0, '할 일이 없으면 시계를 멈춘다')
   // 증여처럼 조각이 여럿(이미 한 몫 0~60 + 계획 몫 60~100): 물 앞면 하나가 이어서 지나간다
   const used = fakeEl({ w: 60, h: 16 }), plan = fakeEl({ left: 60, w: 40, h: 16 }), limit = fakeEl({ tag: 'SPAN', cls: ['is-limit'], left: 90, w: 2, h: 16 })
@@ -107,6 +107,20 @@ const polyYs = cp => [...cp.matchAll(/% (-?[\d.]+)px/g)].map(m => +m[1])
   assert.ok(half, '아래부터 차오른다')
   assert.equal(bar.style.clipPath, '', '다 차면 잘라 낸 것을 걷는다')
   assert.ok(bar.cls.has('lq-on'), '.lq-on 은 떼지 않는다(떼면 .is-entering 동안 원래 움직임이 또 돈다)')
+}
+// 배당 막대 위 금액은 자기 막대가 거의 찼을 때 나타난다(2026-12-14 박자 정리 — 빈 막대 위에 '9.9만'만 떠 있었다)
+{
+  const c = makeCtx()
+  const emCls = new Set(), em = { textContent: '9.9만', style: {}, classList: { add: c => emCls.add(c) } }, parent = { querySelector: sel => sel === 'em' ? em : null }
+  const bar = Object.assign(fakeEl({ top: 34, h: 96, matches: ['.cb-divm-bar>i'] }), { parentElement: parent })
+  c.liqColumn(bar, 0)
+  const seen = []
+  while (c.__pending()) { c.__tick(); const ys = polyYs(bar.style.clipPath || '').slice(0, 11); if (ys.length) seen.push({ fill: (96 - Math.max(...ys)) / 96, op: Number(em.style.opacity) }) }
+  assert.ok(emCls.has('lq-on'), '글자의 원래 나타남(cbFade, fill both)은 끈다 — 켜 두면 움직임이 인라인 opacity 를 덮어 빈 막대 위에 금액이 보인다')
+  assert.ok(seen.some(x => x.op === 0), '처음엔 금액 글자를 숨긴다')
+  assert.ok(seen.filter(x => x.fill < .5).length > 5 && seen.filter(x => x.fill < .5).every(x => x.op === 0), '막대가 반도 안 찼을 땐 금액이 없다')
+  assert.ok(seen.some(x => x.op === 1), '막대가 차면 금액이 다 보인다')
+  assert.equal(em.style.opacity, '', '다 차면 원래대로(글자 그대로)')
 }
 
 // ── ④ 선택 표시 물방울: 넘침 없이 앞쪽이 먼저, 0.42초 뒤 정확히 새 자리 ──
@@ -190,24 +204,26 @@ const polyYs = cp => [...cp.matchAll(/% (-?[\d.]+)px/g)].map(m => +m[1])
   assert.ok(area.cls.has('lq-on'), '원래 나타남은 끈다')
   const g = after[0], [body, crest] = g.children
   assert.equal(body.attrs.class, 'lq-area-body'); assert.equal(crest.attrs.class, 'lq-area-crest')
-  let frames = 0, sawWater = false
-  while (c.__pending() && frames < 400) { c.__tick(); frames++; if ((body.attrs.d || '').length > 10 && g.attrs.opacity === '1') sawWater = true }
+  let frames = 0, sawWater = false, lastOp = 1
+  while (c.__pending() && frames < 400) { c.__tick(); frames++; if ((body.attrs.d || '').length > 10 && Number(g.attrs.opacity) > .6) sawWater = true; if ((body.attrs.d || '').length > 10) lastOp = Number(g.attrs.opacity) }
   assert.ok(sawWater, '차는 동안 물 몸통이 보인다')
   assert.equal(area.attrs['clip-path'], undefined, '다 차면 원래 면 그대로')
   assert.ok(g.removed, '물 몸통·수면 선은 지운다')
-  assert.ok(frames / 60 > c.LIQ_T.start + c.LIQ_T.areaDur && frames / 60 < 4, `카드가 드러난 뒤 시작해 4초 안에(${(frames / 60).toFixed(2)}초)`)
+  assert.ok(lastOp < .3, `몸통은 차오르는 동안 함께 옅어진다 — 다 찬 뒤 따로 0.5초 옅어지지 않게(${lastOp})`)
+  assert.ok(frames / 60 > c.LIQ_T.start + c.LIQ_T.areaDur && frames / 60 < 2.5, `카드가 드러나는 중 시작해 2.5초 안에(${(frames / 60).toFixed(2)}초)`)
 }
 
-// ── ⑤-4 시간표: 카드 물은 1초 안, 그림 속 물은 카드가 드러난 뒤 시작해 모두 4초 안에 멈춘다 ──
+// ── ⑤-4 시간표: 카드 물은 1초 안, 그림 속 물은 카드가 드러나는 중에 이어서 시작해 모두 2.5초 안에 멈춘다(2026-12-14 '움직임 PR') ──
 {
   const T = makeCtx().LIQ_T
   assert.equal(T.pageStagger * 1000, 70, '카드 차례 간격 = --stagger-page(70ms)')
   assert.match(style, /--stagger-page:70ms;/)
   assert.ok(T.pageStagger * 4 + T.pageDur <= 1, '카드 물은 CB_ENTER_MS(1초) 안에')
-  assert.ok(T.start >= T.pageDur, '그림 속 물은 첫 카드가 다 드러난 뒤 시작')
-  assert.ok(T.start + T.tubeStagger * 6 + T.tubeFill + T.tubeSettle <= 4, '유리관 4초 안')
-  assert.ok(T.start + T.colStagger * 11 + T.colDur * 1.4 <= 4, '물기둥(12달) 4초 안')
-  assert.ok(T.start + T.areaDur * 1.25 <= 4 && T.start + T.flowDur <= 4, '면·생키 4초 안')
+  // 첫 카드가 반쯤 드러난 뒤(카드 1장 0.62초의 절반 넘어서)·마지막 카드가 다 드러나기 전에 시작한다 — 사이에 멈춘 틈이 없게
+  assert.ok(T.start >= T.pageDur / 2 && T.start <= T.pageStagger * 4 + T.pageDur, '그림 속 물은 카드가 드러나는 중에 이어서 시작')
+  assert.ok(T.start + T.tubeStagger * 6 + T.tubeFill + T.tubeSettle <= 2.5, '유리관 2.5초 안')
+  assert.ok(T.start + T.colStagger * 11 + T.colDur * 1.4 <= 2.5, '물기둥(12달) 2.5초 안')
+  assert.ok(T.start + T.areaDur * 1.25 <= 2.5 && T.start + T.flowDur <= 2.5, '면·생키 2.5초 안')
 }
 
 // ── ⑥ 연결: 들어갈 때(cbMarkEntering)·선택 표시(cbSegPlace)·로딩(bootStart) ──

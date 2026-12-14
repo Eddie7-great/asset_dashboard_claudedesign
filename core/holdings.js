@@ -67,7 +67,7 @@ function makeEditable(el,owner,tkr,field,isCash=false,itemIdx=-1) {
       if(isCash){item.curP=1;item.avgP=1;}
       // 수량·매입가를 직접 고쳤으면 그 값이 오늘 기준이다 — 이전 분할을 다시 곱하지 않는다.
       if(field==='qty'||field==='avgP') item.splitCheckedAt=finLocalDateKey(new Date());
-      syncDivHistory();changeOwner(currentOwner, null);await saveAssetsToKV();
+      syncDivHistory();if(typeof liveArmSave==='function')liveArmSave(item);changeOwner(currentOwner, null);await saveAssetsToKV();
     } else {el.innerHTML=originalHTML;}
   };
   input.onblur=save;
@@ -530,13 +530,13 @@ function deleteItem(owner,tkr,idx=-1) {
   if(!(idx>=0&&pfolioData[idx])) idx=pfolioData.findIndex(i=>i.tkr===tkr&&i.owner===owner);
   if(idx<0) return;
   const item=pfolioData.splice(idx,1)[0], json=JSON.stringify(item);
-  syncDivHistory();changeOwner(currentOwner, null);saveAssetsToKV();
+  syncDivHistory();if(typeof liveArmSave==='function')liveArmSave(null);changeOwner(currentOwner, null);saveAssetsToKV();
   if(typeof toastUndo!=='function') return;
   const label=holdingsUndoLabel(item);
   toastUndo(`${label}${josaEulReul(label)} 지웠어요`,[item.owner,item.broker,item.acc].filter(Boolean).join(' · '),()=>{
     if(pfolioData.some(x=>JSON.stringify(x)===json)) return;   // 저장 실패로 이미 되돌아왔다
     pfolioData.splice(Math.min(idx,pfolioData.length),0,item);
-    syncDivHistory();changeOwner(currentOwner, null);saveAssetsToKV();
+    syncDivHistory();if(typeof liveArmSave==='function')liveArmSave(item);changeOwner(currentOwner, null);saveAssetsToKV();
   });
 }
 // 되돌리기 알림의 이름 — 'SCHD 150주'·'금 37.5g', 현금은 이름만
@@ -641,7 +641,7 @@ function submitAddModal() {
     if(editIdx>-1)pfolioData[editIdx]=newData;
   }
   else pfolioData.push(newData);
-  syncDivHistory();changeOwner(currentOwner, null);closeAddModal();saveAssetsToKV();
+  syncDivHistory();if(typeof liveArmSave==='function')liveArmSave(newData);changeOwner(currentOwner, null);closeAddModal();saveAssetsToKV();
 }
 
 
@@ -830,5 +830,5 @@ function submitTrade(){
   if(plan.pl){monthlyPLData.push(plan.pl);saveMonthlyPL();}
   else if(logRow) saveExtDataToKV();
   closeTradeModal();
-  syncDivHistory();changeOwner(currentOwner,null);saveAssetsToKV();
+  syncDivHistory();if(typeof liveArmSave==='function')liveArmSave(plan.remove?null:pfolioData[idx]);changeOwner(currentOwner,null);saveAssetsToKV();
 }

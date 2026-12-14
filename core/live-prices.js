@@ -147,7 +147,8 @@ function updateAvgpLabel() {
   lab.textContent = `평균단가 (${cur === 'KRW' ? '원' : curSymbol(cur)})`;
 }
 
-// 시세 바뀜 표시(2026-11-25 시안) — 새 시세로 현재가가 바뀐 줄의 현재가·평가액 칸만 0.6초 옅게 밝힌다(오르면 초록, 내리면 빨강).
+// 시세 바뀜 표시(2026-11-25 시안, 2026-12-14 1.4초) — 새 시세로 현재가가 바뀐 줄의 현재가·평가액 칸만 1.4초 옅게 밝힌다(오르면 초록, 내리면 빨강,
+// 앞 0.35초는 그대로 두었다 흐려진다 — 0.6초 ease-out 은 거의 보이지 않았다).
 // 시세 조회 전후의 curP 를 견준다(새 계산 없음). 칸은 data-live-key 로 찾는다: 보유 목록은 줄마다(소유주·티커·계좌·증권사),
 // 홈은 계좌를 합친 줄이라 소유주·티커만. 움직임 줄이기 설정에서는 CSS 가 애니메이션을 끈다.
 function liveKeyOf(item, merged){
@@ -176,10 +177,25 @@ function liveFlashApply(changed){
     const dir=changed.get(el.getAttribute('data-live-key')); if(!dir||dir==='mixed') return;
     el.classList.remove('is-live-up','is-live-dn'); void el.offsetWidth;
     el.classList.add(dir==='up'?'is-live-up':'is-live-dn'); n++;
-    setTimeout(()=>el.classList.remove('is-live-up','is-live-dn'),700);
+    setTimeout(()=>el.classList.remove('is-live-up','is-live-dn'),1500);   // CSS --dur-flash(1.4초) + 여유
   });
   return n;
 }
+// 보유 수정·매수·매도·되돌리기로 저장한 종목 칸을 한 번 밝힌다(강조색, 방향 없음) — 어느 줄이 바뀌었는지 보이게(2026-12-14 움직임 PR).
+// cbRollAfter(cobalt.js)가 저장 직후 다시 그린 화면에서 부른다. keys = [줄 키, 홈의 합친 줄 키].
+function liveSavedFlash(keys){
+  const want=new Set((keys||[]).filter(Boolean)); if(!want.size) return 0;
+  let n=0;
+  document.querySelectorAll('.view-section.active [data-live-key]').forEach(el=>{
+    if(!want.has(el.getAttribute('data-live-key'))) return;
+    el.classList.remove('is-live-up','is-live-dn','is-live-saved'); void el.offsetWidth;
+    el.classList.add('is-live-saved'); n++;
+    setTimeout(()=>el.classList.remove('is-live-saved'),1500);
+  });
+  return n;
+}
+// 보유를 고쳐 저장할 때 부른다 — 바로 다음 화면 그리기 한 번에서 큰 숫자를 굴리고 그 줄을 밝힌다(cobalt.js cbRollArm).
+function liveArmSave(item){ if(typeof cbRollArm==='function') cbRollArm('save',item||null); }
 function flash(el,dir){if(!el)return;el.classList.remove('flash-up','flash-down','flash-neutral');void el.offsetWidth;el.classList.add(dir==='up'?'flash-up':dir==='down'?'flash-down':'flash-neutral');setTimeout(()=>el.classList.remove('flash-up','flash-down','flash-neutral'),1400);}
 
 // =============================================
@@ -197,7 +213,8 @@ async function manualRefresh(source='all') {
   if(_manualRefreshRunning) return {ok:false,busy:true};
   _manualRefreshRunning=true;
   const btn = document.getElementById('sidebar-refresh-btn');
-  if(btn) btn.style.opacity='0.6';
+  // 도는 동안 아이콘이 돈다(2026-12-14 움직임 PR — 예전엔 버튼만 옅어져 눌렸는지 알기 어려웠다). 움직임 줄이기면 CSS 가 옅게만.
+  if(btn){ btn.classList.add('is-busy'); btn.setAttribute('aria-busy','true'); }
   // source: 'all' · 한 출처 키 · 출처 키 배열(자동 새로고침이 ['prices','rates'] 처럼 부른다).
   // 배열은 'all' 이 아니므로 원장 다시 읽기·자동이체 실체화·스냅샷 저장은 하지 않는다.
   const keys=Array.isArray(source)?source:[source];
@@ -255,7 +272,7 @@ async function manualRefresh(source='all') {
     return out;
   }finally{
     _manualRefreshRunning=false;
-    if(btn) btn.style.opacity='1';
+    if(btn){ btn.classList.remove('is-busy'); btn.removeAttribute('aria-busy'); }
   }
 }
 

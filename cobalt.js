@@ -1904,6 +1904,7 @@ function cbRerender(){
   }
   cbSyncFeedStatus();
   if (_cbNoteOpen) cbNotePlace();   // 다시 그린 화면의 같은 '읽는 법' 단추에 창을 다시 붙인다(없어졌으면 닫는다)
+  cbRollAfter();   // 새로고침·저장으로 큰 숫자가 바뀌었으면 굴린다(그 밖의 다시 그리기는 적어 두기만)
 }
 // 사이드바 푸터 상태 줄 — 데이터 상태 페이지의 요약을 그대로 보여준다.
 // 확인이 필요한 항목이 있으면 점을 붉게 바꿔 페이지를 열어보게 만든다.
@@ -1953,32 +1954,140 @@ function cbCountUpParts(text){
   return {pre:m[1], num, dec, post:m[4]};
 }
 function cbCountUpText(parts,p){
-  const eased=1-Math.pow(1-Math.min(1,Math.max(0,p)),4), from=Number(parts.from)||0;
+  const eased=1-Math.pow(1-Math.min(1,Math.max(0,p)),3), from=Number(parts.from)||0;
   return parts.pre+(from+(parts.num-from)*eased).toLocaleString('en-US',{minimumFractionDigits:parts.dec,maximumFractionDigits:parts.dec})+parts.post;
 }
-const CB_COUNT_UP_MS=600;   // is-entering(CB_ENTER_MS) 안에 끝난다
+// 박자(2026-12-14 '움직임 PR'): 카드는 아래부터 물에 드러나 맨 위 숫자 줄이 0.3초쯤에야 보인다 — 그때 시작해 0.9초 동안 올린다.
+// 예전(누르자마자 0.6초)엔 숫자가 보일 때 이미 95% 올라가 있었다.
+const CB_COUNT_UP_DELAY=300, CB_COUNT_UP_MS=900;
+const CB_COUNT_UP_SEL='.holdings-kpi>b,[data-count-up]';
 function cbCountUp(id){
+  // 숫자 바뀜 표시(cbRollAfter)가 견줄 값 — 화면에 들어온 그때의 끝 값을 먼저 적어 둔다(올리기 전, 가리기·움직임 줄이기여도).
+  // 안 적으면 보유 목록처럼 다시 그리기 없이 머무는 화면은 첫 저장 때 견줄 값이 없어 굴러가지 않았다.
+  if(typeof cbRollNote==='function') cbRollNote(document.getElementById('view-'+id));
   if(typeof requestAnimationFrame!=='function') return;
   if(typeof _amountPrivacyEnabled!=='undefined'&&_amountPrivacyEnabled) return;
   if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const v=document.getElementById('view-'+id); if(!v) return;
   const items=[];
   // [data-count-up] 은 홈 총액·배당 합계 같은 큰 숫자, data-count-from 이 있으면 그 값에서 시작한다(리스크 점수 100 → 지금 점수).
-  v.querySelectorAll('.holdings-kpi>b,[data-count-up]').forEach(el=>{
+  v.querySelectorAll(CB_COUNT_UP_SEL).forEach((el,i)=>{
     if(el.childNodes.length!==1||el.firstChild.nodeType!==3) return;
     const parts=cbCountUpParts(el.textContent); if(!parts) return;
     const from=Number(el.dataset&&el.dataset.countFrom); if(Number.isFinite(from)&&from>0) parts.from=from;
-    items.push({el,parts,final:el.textContent});
+    items.push({i,el,parts,final:el.textContent});
+    el.textContent=cbCountUpText(parts,0);   // 기다리는 동안 끝 값이 비쳤다가 0 으로 뛰지 않게
   });
   if(!items.length) return;
   const t0=performance.now();
   const tick=now=>{
-    const p=(now-t0)/CB_COUNT_UP_MS, done=p>=1||_amountPrivacyEnabled;
-    let alive=false;
-    items.forEach(x=>{ if(!x.el.isConnected) return; alive=true; x.el.textContent=done?x.final:cbCountUpText(x.parts,p); });
+    const p=(now-t0-CB_COUNT_UP_DELAY)/CB_COUNT_UP_MS, done=p>=1||_amountPrivacyEnabled;
+    let alive=false, fresh=null;
+    items.forEach(x=>{
+      // 들어간 직후 그 칸이 다시 그려지면(배당 — 자료 확인 뒤 0.1초 안) 같은 자리의 새 칸을 이어서 올린다(예전엔 여기서 끊겨 배당 합계는 올라가지 않았다).
+      // 다시 그린 칸의 값이 바뀌었으면(새 자료) 건드리지 않는다.
+      if(!x.el.isConnected){
+        fresh=fresh||v.querySelectorAll(CB_COUNT_UP_SEL);
+        const n=fresh[x.i];
+        if(!n||!n.isConnected||n.textContent!==x.final) return;
+        x.el=n;
+      }
+      alive=true; x.el.textContent=done?x.final:cbCountUpText(x.parts,p);
+    });
     if(alive&&!done) requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
+}
+// ── 숫자 바뀜 표시(사용자 결정 2026-12-14 '움직임 PR' 시안 2) ──
+// 시세 새로고침·보유 수정/매수/매도/삭제 저장으로 맨 위 큰 숫자(들어갈 때 올라가는 그 숫자들)가 바뀌면 이전 값에서 새 값으로 0.7초 굴러가고,
+// 화면 첫 큰 금액 칸의 제목 줄 오른쪽에 바뀐 만큼(▲ ₩424,418)이 2.8초 떴다 사라진다(자리를 밀지 않는다, 제목과 겹치면 띄우지 않는다). 저장한 종목 칸은 한 번 빛난다.
+// 새로고침·저장이 '팔(arm)' 때만 돈다 — 들어가기(.is-entering: 메뉴·소유주 탭)·기간/필터 버튼·첫 로딩에는 돌지 않는다. 금액 가리기·움직임 줄이기면 하지 않는다.
+const CB_ROLL_MS=700, CB_ROLL_DELTA_MS=2800;
+const _cbRoll={last:new Map(), armed:'', keys:null};
+function cbRollArm(mode, item){
+  _cbRoll.armed=mode||'';
+  _cbRoll.keys=item&&typeof liveKeyOf==='function'?[liveKeyOf(item),liveKeyOf(item,true)]:null;
+}
+function cbRollTexts(els){ return els.map(el=>el.childNodes.length===1&&el.firstChild.nodeType===3?el.textContent:null); }
+// 부호·통화 기호를 떼고 값만: '+₩21,804,300' → 21804300, '−₩1,200' → -1200. 단위(기호 밖 글자)가 다르면 null.
+function cbRollValue(text){
+  const p=cbCountUpParts(text); if(!p) return null;
+  const neg=/[−-]/.test(p.pre);
+  return {v:(neg?-1:1)*p.num, base:p.pre.replace(/[+−-]/g,''), plus:p.pre.includes('+'), minus:(p.pre.match(/[−-]/)||[''])[0], dec:p.dec, post:p.post};
+}
+function cbRollText(a, b, v){
+  const minus=b.minus||a.minus||'−', plus=b.plus||a.plus;
+  return (v<0?minus:v>0&&plus?'+':'')+b.base+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:b.dec,maximumFractionDigits:b.dec})+b.post;
+}
+// 바뀐 만큼 표시 — 그 지표 칸(.pro-kpi) 제목 줄 오른쪽 끝에 겹쳐 띄운다(자리를 밀지 않는다). 큰 숫자 바로 옆은 1440px 에서 칸이 좁아
+// 들어가지 않았다 — 제목 줄은 '투자자산' 같은 짧은 글 뒤가 비어 있다. 제목 글자와 겹치면 띄우지 않는다. ago: 이미 지난 시간(다시 그려 옮겨 붙일 때 이어서).
+function cbRollDelta(el, d, ago){
+  const cell=el.closest('.pro-kpi'), lab=cell&&cell.querySelector(':scope>small'); if(!cell||!lab) return null;
+  cell.querySelectorAll(':scope>.cb-roll-delta').forEach(c=>c.remove());   // 연달아 바뀌면 마지막 것만
+  const chip=document.createElement('span');
+  chip.className='cb-roll-delta '+(d>0?'is-up':'is-dn'); chip.setAttribute('aria-hidden','true');
+  chip.textContent=(d>0?'▲ ₩':'▼ ₩')+Math.round(Math.abs(d)).toLocaleString('en-US');
+  if(ago>0) chip.style.animationDelay=(-ago)+'ms';
+  cell.classList.add('cb-roll-host');
+  chip.style.top=(lab.offsetTop+lab.offsetHeight/2)+'px';
+  chip.style.right=(parseFloat(getComputedStyle(cell).paddingRight)||0)+'px';
+  cell.appendChild(chip);
+  let labRight=lab.getBoundingClientRect().left;
+  if(typeof document.createRange==='function'){ const r=document.createRange(); r.selectNodeContents(lab); labRight=r.getBoundingClientRect().right; }
+  if(chip.getBoundingClientRect().left<labRight+8){ chip.remove(); return null; }   // 제목 글자와 겹치면 띄우지 않는다
+  return chip;
+}
+// 굴러가는 숫자들 — 시계 하나로 돌린다. 새로고침 중엔 화면이 연달아 다시 그려지므로(시세 → 국내 시세 → 환율 …)
+// 칸이 바뀌면 같은 자리(view·순번)의 새 칸에 이어서 굴리고 표시도 옮겨 붙인다(새 칸 값이 끝 값과 다르면 거기서 멈춘다).
+const _cbRollRuns=[];
+let _cbRollRaf=0;
+function cbRollOne(v, i, el, from, to, first){
+  const a=cbRollValue(from), b=cbRollValue(to);
+  if(!a||!b||a.base!==b.base||a.post!==b.post||a.v===b.v) return;   // 단위가 바뀌었으면 굴리지 않는다
+  const t0=performance.now(), d=b.v-a.v;
+  const run={vid:v.id, i, el, a, b, to, t0, d, chip:first&&b.base.includes('₩')?cbRollDelta(el,d,0):null};   // 글자가 끝 값일 때 재야 자리가 맞는다
+  for(let k=_cbRollRuns.length-1;k>=0;k--) if(_cbRollRuns[k].vid===run.vid&&_cbRollRuns[k].i===i) _cbRollRuns.splice(k,1);
+  _cbRollRuns.push(run);
+  el.textContent=cbRollText(a,b,a.v);
+  if(!_cbRollRaf) _cbRollRaf=requestAnimationFrame(cbRollTick);
+}
+function cbRollTick(now){
+  _cbRollRaf=0;
+  for(let k=_cbRollRuns.length-1;k>=0;k--){
+    const r=_cbRollRuns[k];
+    if(!r.el.isConnected){
+      const v=document.getElementById(r.vid), n=v&&v.classList.contains('active')?v.querySelectorAll(CB_COUNT_UP_SEL)[r.i]:null;
+      if(!n||n.textContent!==r.to){ _cbRollRuns.splice(k,1); continue; }
+      r.el=n;
+      if(r.chip&&now-r.t0<CB_ROLL_DELTA_MS) r.chip=cbRollDelta(n,r.d,now-r.t0);
+    }
+    const p=Math.min(1,(now-r.t0)/CB_ROLL_MS), e=1-Math.pow(1-p,3);
+    r.el.textContent=p>=1?r.to:cbRollText(r.a,r.b,r.a.v+(r.b.v-r.a.v)*e);
+    if(p>=1){ const c=r.chip; if(c) setTimeout(()=>c.remove(),Math.max(0,CB_ROLL_DELTA_MS-(now-r.t0))); _cbRollRuns.splice(k,1); }
+  }
+  if(_cbRollRuns.length) _cbRollRaf=requestAnimationFrame(cbRollTick);
+}
+// 화면의 큰 숫자를 적어 둔다(사람과 함께) — 돌려주는 값은 [칸들, 글자들, 앞에 적어 둔 것].
+function cbRollNote(v){
+  if(!v) return null;
+  const owner=typeof currentOwner!=='undefined'?currentOwner:'';
+  const els=[...v.querySelectorAll(CB_COUNT_UP_SEL)], now=cbRollTexts(els), rec=_cbRoll.last.get(v.id);
+  _cbRoll.last.set(v.id,{owner,texts:now});
+  // 사람(소유주)이 바뀐 다시 그리기는 견주지 않는다 — 그건 소유주 탭의 들어가기(cbOwnerTabWatch)가 맡는다
+  return {els, now, prev:rec&&rec.owner===owner?rec.texts:null};
+}
+// cbRerender 끝에서 부른다 — 화면마다 큰 숫자를 적어 두고, 새로고침·저장으로 팔린 때만 바뀐 것을 굴린다.
+function cbRollAfter(){
+  const v=document.querySelector('.view-section.active'); if(!v) return;
+  const {els, now, prev}=cbRollNote(v);
+  const mode=_cbRoll.armed, keys=_cbRoll.keys;
+  if(mode==='save'){ _cbRoll.armed=''; _cbRoll.keys=null; }   // 저장은 바로 다음 그리기 한 번만
+  if(!mode||v.classList.contains('is-entering')||(typeof _boot!=='undefined'&&_boot)) return;
+  if(keys&&typeof liveSavedFlash==='function') liveSavedFlash(keys);
+  if(typeof requestAnimationFrame!=='function'||(typeof _amountPrivacyEnabled!=='undefined'&&_amountPrivacyEnabled)) return;
+  if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(!prev||prev.length!==now.length) return;
+  els.forEach((el,k)=>{ if(prev[k]!=null&&now[k]!=null&&prev[k]!==now[k]) cbRollOne(v,k,el,prev[k],now[k],k===0); });
 }
 // 화면을 옮길 때만 지우는 화면 안 상태(표 정렬·달력에서 고른 날·펼친 계좌 등).
 // 같은 화면을 다시 그릴 때(시세 갱신·소유주 변경)는 유지된다.
@@ -2080,6 +2189,15 @@ changeOwner = function(owner, btn){
   cbRerender();
   const active=document.querySelector('.view-section.active')?.id.replace('view-','');
   const group=navGroup(active);if(group)document.getElementById('main-title').textContent=group.title;
+};
+// 시세 새로고침(버튼·10분 자동, 둘 다 manualRefresh) 동안은 큰 숫자가 바뀌면 굴린다(cbRollAfter) — 끝나면 거둔다.
+// 첫 로딩의 시세 받기(startup → refreshMarketPrices)는 여기를 거치지 않는다.
+const _cbOrigManualRefresh = manualRefresh;
+manualRefresh = async function(...args){
+  if(_manualRefreshRunning) return _cbOrigManualRefresh(...args);   // 이미 도는 중 — 그쪽이 거둔다
+  cbRollArm('refresh');
+  try{ return await _cbOrigManualRefresh(...args); }
+  finally{ if(_cbRoll.armed==='refresh') cbRollArm(''); }
 };
 // 자산 내역에서 추가/수정/삭제 → KV 저장이 일어나면 활성 페이지(대시보드 등)에 즉시 반영
 const _cbOrigSaveAssets = saveAssetsToKV;

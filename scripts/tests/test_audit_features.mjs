@@ -176,6 +176,10 @@ const near = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg
   assert.ok(a.prob > 0 && a.prob < 1)
   a.pts.forEach(p => assert.ok(p.p10 <= p.p50 && p.p50 <= p.p90, '10% ≤ 가운데 ≤ 90%'))
   assert.ok(a.pts.length <= 62, '그림 점은 60개 안팎')
+  // 같은 입력은 적어 둔 결과를 다시 쓴다 — 목표 화면에 들어갈 때마다 2,000번을 새로 돌려 0.2초 멈칫하던 것(2026-12-14 움직임 PR)
+  assert.equal(ctx.finGoalMonteCarlo({ ...o }), ctx.finGoalMonteCarlo({ ...o }), '같은 입력이면 같은 결과를 다시 쓴다')
+  assert.notEqual(ctx.finGoalMonteCarlo({ ...o, seed: 8 }), ctx.finGoalMonteCarlo(o), '씨앗·입력이 다르면 새로 계산')
+  assert.doesNotMatch(finance, /Array\.from\(arr\)\.sort/, '점마다 세 번 정렬하지 않는다')
 }
 
 // ── 세금 덜 내는 매도 순서: 비과세·계좌 안 먼저, 해외는 손실 종목부터(남은 공제를 아낀다) ──
@@ -267,6 +271,27 @@ const near = (a, b, eps = 1e-9, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg
   assert.equal(ctx.liveFlashApply(new Map()), 0)
   assert.match(script, /const priceBefore=typeof livePriceSnap==='function'\?livePriceSnap\(\):null;[\s\S]*?!\(typeof _boot!=='undefined'&&_boot\)\) liveFlashApply\(livePriceChanged\(priceBefore\)\)/, '시세 새로고침 때만, 로딩 화면 중에는 하지 않음')
   assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{[^}]*is-live-up[^}]*animation:none/, '움직임 줄이기에서는 끈다')
+  // 2026-12-14 움직임 PR: 반짝임 1.4초(앞 4분의 1은 그대로), 저장한 줄은 강조색, 새로고침 중 아이콘 돌기
+  assert.match(fs.readFileSync(new URL('../../style.css', import.meta.url), 'utf8'), /--dur-flash:1400ms;--dur-delta:2800ms;--dur-spin:900ms;/, '바뀜 알림 시간은 :root 토큰')
+  assert.match(css, /\.is-live-up\{animation:cbLiveUp var\(--dur-flash\) var\(--ease-page\)\}/)
+  assert.match(css, /@keyframes cbLiveUp\{0%,25%\{/)
+  assert.match(css, /#sidebar-refresh-btn\.is-busy \.footer-btn-ico svg\{animation:spin var\(--dur-spin\) linear infinite/)
+  assert.match(css, /@media\(prefers-reduced-motion:reduce\)\{[^\n]*\.is-live-saved[^\n]*\.cb-roll-delta\{display:none\}[^\n]*#sidebar-refresh-btn\.is-busy \.footer-btn-ico svg\{animation:none\}/)
+  const mr = script.match(/async function manualRefresh\(source='all'\) \{[\s\S]*?\n\}/)[0]
+  assert.match(mr, /btn\.classList\.add\('is-busy'\); btn\.setAttribute\('aria-busy','true'\);/)
+  assert.match(mr, /btn\.classList\.remove\('is-busy'\); btn\.removeAttribute\('aria-busy'\);/)
+  assert.doesNotMatch(mr, /style\.opacity/, '버튼만 옅어지던 예전 표시는 없앤다')
+}
+// 저장한 종목 줄 한 번 밝히기 — 지금 화면의 그 줄(그리고 홈의 합친 줄)만
+{
+  const mk = key => { const s = new Set(); return { key, classList: { add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)), has: c => s.has(c) }, offsetWidth: 1, getAttribute: () => key } }
+  const els = [mk('a'), mk('b'), mk('m')]
+  const ctx = vm.createContext({ Set, setTimeout: () => 0 })
+  ctx.document = { querySelectorAll: sel => { assert.equal(sel, '.view-section.active [data-live-key]'); return els } }
+  load(ctx, script, ['liveSavedFlash'])
+  assert.equal(ctx.liveSavedFlash(['a', 'm']), 2)
+  assert.ok(els[0].classList.has('is-live-saved') && !els[1].classList.has('is-live-saved') && els[2].classList.has('is-live-saved'))
+  assert.equal(ctx.liveSavedFlash([]), 0)
 }
 
 // ── 빈 화면 한 벌 ──
