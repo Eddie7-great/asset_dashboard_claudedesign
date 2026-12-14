@@ -251,6 +251,26 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
 .pro-xh-tip>span{display:flex;justify-content:space-between;gap:12px;color:var(--mut)}
 .pro-xh-tip>span>b,.pro-xh-tip>span>i{font-style:normal;font-weight:700}
 .pro-xh-tip .pro-xh-sw{display:inline-block;width:10px;height:3px;margin-right:6px;border-radius:var(--r-sm);vertical-align:3px}
+/* 드래그 구간 보기(2026-12-14) — 프로 그래프 위 구간 띠 + 그 구간 숫자 상자. 마우스는 끌면 바로, 마우스 없는 기기는 '구간 재기' 버튼이 켜졌을 때만. */
+[data-range]{cursor:crosshair}
+.pro-range[hidden]{display:none}
+.pro-range{position:absolute;z-index:2;pointer-events:none;background:color-mix(in srgb,var(--acc) 12%,transparent);border-left:1px solid color-mix(in srgb,var(--acc) 55%,transparent);border-right:1px solid color-mix(in srgb,var(--acc) 55%,transparent)}
+.pro-range-tip{position:absolute;top:6px;left:6px;display:flex;flex-direction:column;gap:2px;min-width:150px;border:1px solid var(--tipbd);border-radius:var(--r-md);color:var(--tiptx);font-size:var(--fs-cap);white-space:nowrap;pointer-events:none}
+.pro-range-tip.is-right{left:auto;right:6px}
+.pro-range-tip>em{font-style:normal;color:var(--lab)}
+.pro-range-tip>b{font-size:var(--fs-card);font-weight:800}
+.pro-range-tip>span{display:flex;justify-content:space-between;gap:12px;color:var(--mut)}
+.pro-range-tip>span>b,.pro-range-tip>span>i{font-style:normal;font-weight:700}
+.pro-range-tip .pro-xh-sw{display:inline-block;width:10px;height:3px;margin-right:6px;border-radius:var(--r-sm);vertical-align:3px}
+.pro-range-tip .pro-range-note{display:block;color:var(--lab);font-weight:400;white-space:normal;max-width:220px}
+.pro-range-bar{display:flex;justify-content:flex-end}
+.pro-xh-foot{margin:4px 0 0;padding-top:4px;border-top:1px solid var(--tipbd);color:color-mix(in srgb,var(--tiptx) 68%,transparent);font-size:var(--fs-cap);white-space:normal}
+@media (hover:none){.pro-xh-foot{display:none}}
+.pro-range-bar .pro-range-touch{margin:0 0 6px}
+[data-range].is-measuring,[data-range].is-measuring [data-chart-hit]{touch-action:none !important}
+.cb-dd-chart{margin-top:6px}
+.cb-dd-chart .cb-dd-svg{margin-top:0}
+@media (hover:hover) and (pointer:fine){.pro-range-bar{display:none}}
 .pro-stats{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 22px;margin-top:8px;font-size:var(--fs-cap);color:var(--lab);font-variant-numeric:tabular-nums}
 .pro-stats b{color:var(--tx);font-weight:700}
 .pro-stats-r{display:flex;align-items:baseline;gap:8px;margin-left:auto}
@@ -3395,6 +3415,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 /* 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다', 12-08 '마우스 올리면 사이드바·배경에 큰 사각 판이 드러난다') — 뒤 흐림(backdrop-filter)은 쓰지 않는다: 설명 상자는 마우스를 올릴 때마다 생겼다 사라지는데, 크롬은 흐림 층이 새로 생기면 화면 전체의 다른 유리판 흐림까지 다시 그려 판처럼 보이게 한다. 색 토큰(--tipbg)을 불투명 바탕(--bg2) 위에 깐다 — 흐림을 뺀 뒤 92% 바탕으로는 뒤 카드의 큰 숫자·제목이 설명 글자 사이로 비쳐 겹쳐 읽혔다(2026-12-08 소연 '텍스트 박스가 글자를 가린다'). */
 .cb-chart-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14)}
 .pro-xh-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
+.pro-range-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
 .cf-sk-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14)}
 .chs-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}
 .table-float-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}

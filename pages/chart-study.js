@@ -870,7 +870,7 @@ function chsHover(evt, pre='chs'){
     + ((v.show&&v.show.sig ? (v.ind.sig||[]).filter(x=>x.i===g) : []).map(x=>row('신호', x.kind==='buy'?(x.bottom?'▲ 바닥':'▲ 매수 후보'):'▼ 매도 후보', x.kind==='buy'?'is-up':'is-dn')).join(''))
     + ((v.ev&&v.show&&v.show.ev ? (v.ev.earnings||[]) : []).filter(e=>chsBarAt(v.allBars, e.date, frame)===g).map(e=>row('실적 발표', `EPS ${e.eps??'—'} · 예상 ${e.est??'—'}`, e.eps!=null&&e.est!=null?(e.eps>=e.est?'is-up':'is-dn'):'')).join(''))
     + row('MACD', v.ind.macd.macd[g]==null?'—':chsNum(v.ind.macd.macd[g],cur==='KRW'||cur==='JPY'?'USD':cur))
-    + (pre==='chs' && !v.blank ? '<p class="chs-tip-foot">누른 채 끌면 구간 등락률</p>' : '');
+    + ((pre==='chs' || pre==='trd') && !v.blank ? '<p class="chs-tip-foot">누른 채 끌면 구간 등락률</p>' : '');
   tip.hidden = false;
   const box = tip.parentElement.getBoundingClientRect(), px = evt.clientX-box.left;
   tip.style.left = (px > box.width*0.6 ? px - tip.offsetWidth - 14 : px + 14) + 'px';
@@ -878,15 +878,29 @@ function chsHover(evt, pre='chs'){
 // 구간 재기 — 차트에서 누른 채 끌면 누른 봉 ~ 지금 봉의 종가 사이 등락률·봉 수·날짜 수를 상자로 그린다.
 // 마우스는 버튼 없이 바로(2026-12-14 Eddie '구간 재기 클릭하지 않아도 차트에 마우스 드래그로'), 터치는 끌기가 차트 밀기라 '구간 재기' 버튼을 켤 때만
 // (버튼은 마우스가 없는 기기에서만 보인다). 놓아도 상자는 남고, 끌지 않고 한 번 누르면 지운다. 차트(종목·봉 단위·기간)가 바뀌면 지운다. 저장하지 않는다.
-let _chsMeasureOn = false, _chsMeas = null, _chsMeasDrag = false, _chsMeasBound = false;
-function chsMeasureKey(){ return [_chsTkr, _chsFrame, _chsRange, _chsPrac ? 'prac' : ''].join('|'); }
-function chsMeasureToggle(){
+// 2026-12-14 Eddie '1~5번까지 하자' — 종목 상세(추세추종, pre 'trd') 차트에도 같은 구간 재기. 둘이 함수·상자 모양을 함께 쓰고, 상자는 한 번에 하나.
+let _chsMeasureOn = false, _trdMeasureOn = false, _chsMeas = null, _chsMeasDrag = false, _chsMeasBound = false;
+const CHS_MEAS_HOST = {chs:'#cb-chart2', trd:'#cb-trend2'};
+function chsMeasureKey(pre='chs'){
+  if (pre==='trd') return ['trd', typeof _trdTkr!=='undefined' ? _trdTkr : '', typeof _mnvRange!=='undefined' ? _mnvRange : ''].join('|');
+  return [_chsTkr, _chsFrame, _chsRange, _chsPrac ? 'prac' : ''].join('|');
+}
+function chsMeasView(pre='chs'){ return pre==='trd' ? (typeof _trdView!=='undefined' ? _trdView : null) : _chsView; }
+function chsMeasOn(pre='chs'){ return pre==='trd' ? _trdMeasureOn : _chsMeasureOn; }
+function chsMeasureToggle(pre='chs'){
+  if (pre==='trd'){ _trdMeasureOn = !_trdMeasureOn; _chsMeas = null; _chsMeasDrag = false; if (typeof cbRenderTrend==='function') cbRenderTrend(); cbRestoreFilterFocus('cb-trend2','data-chs-measure','trd'); return; }
   _chsMeasureOn = !_chsMeasureOn; _chsMeas = null; _chsMeasDrag = false;
   cbRenderChart(); cbRestoreFilterFocus('cb-chart2','data-chs-measure','1');
 }
-function chsMeasureIdx(evt){
-  const v = _chsView, hit = evt.target && evt.target.closest && evt.target.closest('#cb-chart2 [data-chart-hit="chs"]');
-  const svg = hit ? hit.ownerSVGElement : document.querySelector('#cb-chart2 .chs-svg');
+// 누른 곳이 어느 차트의 봉 칸인가 — 'chs'(차트 공부) | 'trd'(종목 상세) | null
+function chsMeasHit(target){
+  if (!target || !target.closest) return null;
+  for (const pre of ['chs','trd']){ const hit = target.closest(`${CHS_MEAS_HOST[pre]} [data-chart-hit="chs"]`); if (hit) return {pre, hit}; }
+  return null;
+}
+function chsMeasureIdx(evt, pre='chs'){
+  const v = chsMeasView(pre), hit = evt.target && evt.target.closest && evt.target.closest(`${CHS_MEAS_HOST[pre]} [data-chart-hit="chs"]`);
+  const svg = hit ? hit.ownerSVGElement : document.querySelector(`${CHS_MEAS_HOST[pre]} .chs-svg`);
   if (!v || !svg) return null;
   const rect = svg.getBoundingClientRect(), x = (evt.clientX-rect.left)*1100/rect.width, n = v.bars.length;
   const step = (1100-10-(v.padR||66))/(n+(v.blank||0));
@@ -895,29 +909,32 @@ function chsMeasureIdx(evt){
 function chsMeasureBind(){
   if (_chsMeasBound) return; _chsMeasBound = true;
   document.addEventListener('pointerdown', e=>{
-    if ((!_chsMeasureOn && e.pointerType!=='mouse') || e.button>0) return;
-    const hit = e.target.closest && e.target.closest('#cb-chart2 [data-chart-hit="chs"]'); if (!hit) return;
-    const i = chsMeasureIdx(e); if (i==null) return;
+    if (e.button>0) return;
+    const h = chsMeasHit(e.target); if (!h) return;
+    if (!chsMeasOn(h.pre) && e.pointerType!=='mouse') return;
+    const i = chsMeasureIdx(e, h.pre); if (i==null) return;
     e.preventDefault();
     // 누르는 동안은 봉 말풍선을 닫는다 — 끄는 동안 브라우저가 mousemove 를 보내지 않아 말풍선이 누른 자리에 남아 구간 상자 이름표를 가렸다
-    _chsMeas = {a:i, b:i, key:chsMeasureKey()}; _chsMeasDrag = true; chsHover(null); chsMeasureDraw();
+    const was = _chsMeas && _chsMeas.pre!==h.pre ? _chsMeas.pre : null;
+    _chsMeas = {pre:h.pre, a:i, b:i, key:chsMeasureKey(h.pre)}; _chsMeasDrag = true; chsHover(null, h.pre); chsMeasureDraw(h.pre);
+    if (was) chsMeasureDraw(was);
   });
   document.addEventListener('pointermove', e=>{
     if (!_chsMeasDrag || !_chsMeas) return;
-    const i = chsMeasureIdx(e); if (i==null || i===_chsMeas.b) return;
-    _chsMeas.b = i; chsMeasureDraw();
+    const i = chsMeasureIdx(e, _chsMeas.pre); if (i==null || i===_chsMeas.b) return;
+    _chsMeas.b = i; chsMeasureDraw(_chsMeas.pre);
   });
   const end = () => { _chsMeasDrag = false; };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
 }
-function chsMeasureDraw(){
-  const g = document.getElementById('chs-measure'), v = _chsView;
+function chsMeasureDraw(pre='chs'){
+  const g = document.getElementById(pre+'-measure'), v = chsMeasView(pre);
   if (!g) return;
-  if (!v || !_chsMeas || _chsMeas.key!==chsMeasureKey() || !v.X || !v.Yp){ g.innerHTML = ''; return; }
+  if (!v || !_chsMeas || (_chsMeas.pre||'chs')!==pre || _chsMeas.key!==chsMeasureKey(pre) || !v.X || !v.Yp){ g.innerHTML = ''; return; }
   const m = chsMeasure(v.bars, _chsMeas.a, _chsMeas.b);
   if (!m || m.a===m.b){ g.innerHTML = ''; return; }
   const cls = m.pct >= 0 ? 'is-up' : 'is-dn', x1 = v.X(m.a), x2 = v.X(m.b), ya = v.Yp(m.from), yb = v.Yp(m.to);
-  const d1 = chsDate(v.bars[m.a].t), d2 = chsDate(v.bars[m.b].t), unit = (CHS_FRAMES[v.frame]||CHS_FRAMES.D).unit;
+  const d1 = chsDate(v.bars[m.a].t), d2 = chsDate(v.bars[m.b].t);
   const lab1 = `${m.pct>=0?'+':'−'}${Math.abs(m.pct).toFixed(1)}% · ${m.diff>=0?'+':'−'}${chsNum(Math.abs(m.diff), v.cur)}`;
   const lab2 = `${m.bars}봉 · ${m.days.toLocaleString('ko-KR')}일 · ${d1.y!==d2.y?`${d1.y}.`:''}${d1.m}/${d1.d} → ${d1.y!==d2.y?`${d2.y}.`:''}${d2.m}/${d2.d}`;
   const bw = 208, box = v.priceBox || {y:14, h:350}, plotR = 1100-(v.padR||66);
@@ -931,8 +948,9 @@ function chsMeasureDraw(){
     + `<text x="${(bx+bw/2).toFixed(1)}" y="${(by+34).toFixed(1)}" text-anchor="middle" class="chs-meas-sub">${lab2}</text>`;
   g.setAttribute('aria-label', `구간 ${lab1}, ${lab2}`);
 }
-function chsMeasureBtn(){
-  return `<div class="owner-tabs chs-meas-touch" role="group" aria-label="구간 재기"><button class="owner-btn${_chsMeasureOn?' active':''}" data-chs-measure="1" aria-pressed="${_chsMeasureOn}" onclick="chsMeasureToggle()" title="켜고 차트 위에서 누른 채 끌면 두 날짜 사이 등락률이 나옵니다">구간 재기</button></div>`;
+function chsMeasureBtn(pre='chs'){
+  const on = chsMeasOn(pre), arg = pre==='trd' ? "'trd'" : '';
+  return `<div class="owner-tabs chs-meas-touch" role="group" aria-label="구간 재기"><button class="owner-btn${on?' active':''}" data-chs-measure="${pre==='trd'?'trd':'1'}" aria-pressed="${on}" onclick="chsMeasureToggle(${arg})" title="켜고 차트 위에서 누른 채 끌면 두 날짜 사이 등락률이 나옵니다">구간 재기</button></div>`;
 }
 function chsOwner(o){ _chsOwner = o; cbRenderChart(); }
 function chsPick(t){ _chsTkr = t; _chsPickInfo = chsInfoFor(t); _chsSearchErr = null; cbRenderChart(); }

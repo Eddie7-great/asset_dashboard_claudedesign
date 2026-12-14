@@ -1457,7 +1457,8 @@ function cbProHover(ev, key){
   const v=box.querySelector('.pro-xh-v'), h=box.querySelector('.pro-xh-h'), dot=box.querySelector('.pro-xh-dot'), tip=box.querySelector('.pro-xh-tip');
   if(!v||!tip) return;
   const hide=()=>[v,h,dot,tip].forEach(n=>n&&(n.hidden=true));
-  if(!ev||!c||!c.pts||!c.pts.length){ hide(); return; }
+  // 구간을 끄는 동안은 십자선 상자를 닫는다 — 구간 상자 숫자를 가렸다
+  if(!ev||!c||!c.pts||!c.pts.length||_cbRangeDrag){ hide(); return; }
   const r=box.getBoundingClientRect(); if(!r.width){ hide(); return; }
   const xv=(ev.clientX-r.left)/r.width*c.W;
   if(xv<c.x1-8||xv>c.x2+8){ hide(); return; }
@@ -1466,13 +1467,100 @@ function cbProHover(ev, key){
   v.style.left=xp+'%'; v.style.top=(c.y1/c.H*100)+'%'; v.style.height=((c.y2-c.y1)/c.H*100)+'%';
   h.style.top=yp+'%'; h.style.left=(c.x1/c.W*100)+'%'; h.style.width=((c.x2-c.x1)/c.W*100)+'%';
   dot.style.left=xp+'%'; dot.style.top=yp+'%'; if(c.color) dot.style.background=c.color;
-  tip.innerHTML=c.tip(k);
+  // 구간 보기가 되는 그래프는 끄는 법을 끝에 한 줄(차트 공부 말풍선과 같은 말, 마우스가 없는 기기는 CSS 가 숨긴다)
+  tip.innerHTML=c.tip(k)+(typeof c.range==='function'?'<p class="pro-xh-foot">누른 채 끌면 구간</p>':'');
   [v,h,dot,tip].forEach(n=>n.hidden=false);
   const tw=tip.offsetWidth, th=tip.offsetHeight, px=xp/100*r.width, py=yp/100*r.height;
   let left=px+14; if(left+tw>r.width) left=px-14-tw;
   tip.style.left=Math.max(0,Math.min(r.width-tw,left))+'px';
   tip.style.top=Math.max(0,Math.min(r.height-th,py-th-10))+'px';
 }
+// 드래그 구간 보기(2026-12-14 Eddie '1~5번까지 하자') — 성과 누적 수익률(실제 기록)·'지금 보유 가정', 홈 투자자산 추이, 리스크 고점 대비 하락.
+// 마우스는 버튼 없이 누른 채 끌면 구간 상자와 그 구간 숫자가 뜬다(차트 공부·종목 상세와 같은 손놀림). 휴대폰·태블릿은 끌기가 화면 밀기라
+// '구간 재기' 버튼을 켰을 때만. 놓아도 상자는 남고, 한 번 누르면(끌지 않으면) 지워진다. 기간·소유주가 바뀌면(그래프의 sig 가 달라지면) 지운다.
+// 저장하지 않는다. 그래프마다 _cbProCharts[key] 에 W·H·x1·x2·y1·y2·pts(x 좌표)·sig·range(a,b)=>설명 HTML 을 두고, 담는 칸에 data-range="key" 를 단다.
+let _cbRange=null, _cbRangeDrag=false, _cbRangeBound=false;
+const _cbRangeTouch={};
+// 지금 살아 있는 구간 — 그래프가 다시 그려져 sig 가 달라졌거나 점이 줄었으면 버린다
+function cbRangeLive(key){
+  const c=window._cbProCharts[key], r=_cbRange;
+  if(!r||r.key!==key) return null;
+  if(!c||typeof c.range!=='function'||r.sig!==c.sig||!c.pts||!c.pts[r.a]||!c.pts[r.b]){ _cbRange=null; return null; }
+  return r;
+}
+function cbRangeCls(key){ return _cbRangeTouch[key]?' is-measuring':''; }
+// 구간 상자 HTML — 그래프 칸 안에 같은 % 위치로 둔다(십자선과 같은 방식). 그리는 함수가 문자열에 넣으므로 다시 그려도 상자가 남는다.
+function cbRangeHtml(key){
+  const c=window._cbProCharts[key], r=cbRangeLive(key);
+  if(!r||r.a===r.b) return `<div class="pro-range" hidden></div>`;
+  const a=Math.min(r.a,r.b), b=Math.max(r.a,r.b);
+  const xa=c.pts[a].x/c.W*100, xb=c.pts[b].x/c.W*100, y1=(c.y1||0)/c.H*100, y2=(c.y2==null?c.H:c.y2)/c.H*100;
+  return `<div class="pro-range" style="left:${xa.toFixed(2)}%;width:${(xb-xa).toFixed(2)}%;top:${y1.toFixed(2)}%;height:${(y2-y1).toFixed(2)}%">`
+    +`<div class="pro-range-tip${(xa+xb)/2>55?' is-right':''}" role="status">${c.range(a,b)}</div></div>`;
+}
+function cbRangeDraw(key){
+  if(typeof document==='undefined'||typeof document.querySelector!=='function') return;
+  const host=document.querySelector(`[data-range="${key}"]`), old=host&&host.querySelector(':scope > .pro-range');
+  if(old) old.outerHTML=cbRangeHtml(key);
+}
+// 누른 자리 → 가장 가까운 점. 끄는 동안(free)은 그래프 밖으로 나가도 끝 점에 붙는다.
+function cbRangeIdx(ev, host, c, free){
+  const rect=host.getBoundingClientRect(); if(!rect.width) return -1;
+  const xv=(ev.clientX-rect.left)/rect.width*c.W;
+  if(!free&&(xv<c.x1-8||xv>c.x2+8)) return -1;
+  return cbProNearest(c.pts,xv);
+}
+function cbRangeUnhover(key){
+  const c=window._cbProCharts[key];
+  if(c&&typeof c.unhover==='function') c.unhover(); else cbProHover(null,key);
+}
+function cbRangeBind(){
+  if(_cbRangeBound||typeof document==='undefined'||typeof document.addEventListener!=='function') return;
+  _cbRangeBound=true;
+  document.addEventListener('pointerdown',e=>{
+    if(e.button>0) return;
+    const host=e.target&&e.target.closest?e.target.closest('[data-range]'):null; if(!host) return;
+    const key=host.getAttribute('data-range'), c=window._cbProCharts[key];
+    if(!c||typeof c.range!=='function') return;
+    if(e.pointerType!=='mouse'&&!_cbRangeTouch[key]) return;
+    const i=cbRangeIdx(e,host,c,false); if(i<0) return;
+    e.preventDefault();
+    const was=_cbRange&&_cbRange.key!==key?_cbRange.key:null;
+    _cbRange={key,sig:c.sig,a:i,b:i}; _cbRangeDrag=true;
+    cbRangeUnhover(key); cbRangeDraw(key); if(was) cbRangeDraw(was);
+  });
+  document.addEventListener('pointermove',e=>{
+    if(!_cbRangeDrag||!_cbRange) return;
+    const key=_cbRange.key, c=window._cbProCharts[key], host=document.querySelector(`[data-range="${key}"]`);
+    if(!c||!host) return;
+    const i=cbRangeIdx(e,host,c,true); if(i<0||i===_cbRange.b) return;
+    _cbRange.b=i; cbRangeDraw(key);
+  });
+  const end=()=>{
+    if(!_cbRangeDrag) return; _cbRangeDrag=false;
+    if(_cbRange&&_cbRange.a===_cbRange.b){ const k=_cbRange.key; _cbRange=null; cbRangeDraw(k); }
+  };
+  document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
+}
+// 마우스가 없는 기기의 '구간 재기' 버튼(마우스가 있으면 CSS 가 숨긴다) — 켜는 동안 그 그래프의 끌기가 화면을 밀지 않는다
+function cbRangeBtn(key){
+  const on=!!_cbRangeTouch[key];
+  return `<div class="pro-range-bar"><div class="owner-tabs chs-meas-touch pro-range-touch" role="group" aria-label="구간 재기"><button type="button" class="owner-btn${on?' active':''}" data-range-touch="${key}" aria-pressed="${on}" onclick="cbRangeTouchToggle('${key}')" title="켜고 그래프 위에서 누른 채 끌면 두 날짜 사이 숫자가 나옵니다">구간 재기</button></div></div>`;
+}
+function cbRangeTouchToggle(key){
+  _cbRangeTouch[key]=!_cbRangeTouch[key];
+  if(!_cbRangeTouch[key]&&_cbRange&&_cbRange.key===key){ _cbRange=null; cbRangeDraw(key); }
+  if(typeof document==='undefined'||typeof document.querySelectorAll!=='function') return;
+  const on=_cbRangeTouch[key];
+  document.querySelectorAll(`[data-range="${key}"]`).forEach(h=>h.classList.toggle('is-measuring',on));
+  document.querySelectorAll(`[data-range-touch="${key}"]`).forEach(b=>{ b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on)); });
+}
+// 구간 설명 상자의 첫 줄 — 'M/D → M/D · N일'(달력 날짜). 월말 기록 키(YYYY-MM)는 '10월 → 12월'.
+function cbRangeWhen(k1, k2, unit){
+  const lab=k=>String(k).length===7?`${Number(String(k).slice(5))}월`:cbProMd(k);
+  return `${lab(k1)} → ${lab(k2)}${unit?` · ${unit}`:''}`;
+}
+if(typeof document!=='undefined') cbRangeBind();
 // 날짜 'YYYY-MM-DD' → '12/4'. 해가 바뀌는 눈금은 'YYYY'.
 function cbProMd(date){ const [,m,d]=String(date).split('-'); return `${+m}/${+d}`; }
 function cbProWhen(date){ const [y,m,d]=String(date).split('-'); return `${y}년 ${+m}월 ${+d}일`; }
@@ -1497,8 +1585,23 @@ function cbHomeYtd(ownerF, todayKey){
   return {cum:ok[ok.length-1].cum, months:ok.length, from:ok[0].ym, sp:any?c-1:null,
     line:[0,...ok.map(x=>x.cum)], spLine:any?[0,...spCum]:null};
 }
+// 홈 투자자산 추이 구간(2026-12-14) — 두 날 사이 금액 변화. flows(날짜 → 그날 넣은 돈, cbDailyTwr 와 같은 값)가 구간의 모든 하루치를
+// 이어 갖고 있으면 '새로 넣은 돈'(합)과 '값 변동'(변화 − 넣은 돈)으로 나눈다. 한 날이라도 비면 나누지 않는다(지어내지 않음).
+function cbHomeRangeStats(pts, a, b, flows){
+  const from=pts[a], to=pts[b], change=to.v-from.v;
+  let flow=flows?0:null;
+  for(let k=a+1;k<=b&&flow!=null;k++){ const d=flows[pts[k].date]; flow=d&&d.prev===pts[k-1].date&&Number.isFinite(d.flow)?flow+d.flow:null; }
+  return {from, to, change, flow, move:flow==null?null:change-flow, days:cbDaySpanSafe(from.date,to.date)};
+}
+function cbDaySpanSafe(a,b){ return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000); }
+// 날짜 → {prev, flow}(cbDailyTwr 의 하루치) — 홈 구간 나눔용
+function cbHomeFlowMap(history, ownerF){
+  if(typeof cbDailyTwr!=='function') return null;
+  const m={}; cbDailyTwr(history, ownerF).forEach(d=>{ m[d.date]={prev:d.prev, flow:d.flow}; });
+  return m;
+}
 // 투자자산 추이 그래프 — 매일 기록(cbInvestTrend)을 면 그래프로. 들어갈 때 선이 왼쪽부터 그려지고, 마우스를 올리면 십자선.
-function cbDashTrendSvg(pts, fitW){
+function cbDashTrendSvg(pts, fitW, opts){
   // 휴대폰(≤768px)은 그림 폭을 화면 폭에 맞춰 그린다 — 820 폭 그림을 340px 남짓으로 줄이면 눈금 글자가 5px 쯤으로 작아졌다(2026-12-10).
   // PC 도 칸이 820 보다 좁으면(1280px 창 634px) 눈금 글자가 9px 로 줄었다(2026-12-12) — cbTrendFit 이 잰 실제 폭(fitW)으로 다시 그린다.
   // 높이는 예전 비율(236/820)을 지켜 카드 높이가 그대로다.
@@ -1515,20 +1618,26 @@ function cbDashTrendSvg(pts, fitW){
   const line=pts.map((p,k)=>(k?'L':'M')+X(k).toFixed(1)+','+Y(p.v).toFixed(1)).join('');
   const xt=cbPerfTickIdx(pts.length,narrow?4:6).map(k=>`<text x="${X(k).toFixed(1)}" y="${H-6}" text-anchor="${k===0?'start':k===pts.length-1?'end':'middle'}" class="pro-ax">${cbProMd(pts[k].date)}</text>`).join('');
   const last=pts[pts.length-1], first=pts[0];
-  window._cbProCharts.home={W,H,src:pts,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
+  const o=opts||{}, flows=o.flows||null;
+  window._cbProCharts.home={W,H,src:pts,opts:o,sig:o.sig||'',x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
+    // 구간 보기(2026-12-14) — 금액 변화를 '새로 넣은 돈'과 '값 변동'으로 나눈다. 나눔은 구간의 모든 날이 넣은 돈을 아는 매일 기록일 때만.
+    range:(a,b)=>{ const r=cbHomeRangeStats(pts,a,b,flows);
+      return `<em>${cbRangeWhen(r.from.date,r.to.date,`${r.days}일`)}</em><b class="cb-num" style="${cbGainStyle(r.change,false)}">${cbSignDisp(r.change)}</b>`
+        +(r.flow!=null?`<span>새로 넣은 돈<b class="cb-num">${cbSignDisp(r.flow)}</b></span><span>값 변동<b class="cb-num" style="${cbGainStyle(r.move,false)}">${cbSignDisp(r.move)}</b></span>`
+          :`<span class="pro-range-note">넣은 돈을 모르는 날이 있어 나누지 않았습니다</span>`); },
     pts:pts.map((p,k)=>({x:X(k),y:Y(p.v)})),
     tip:k=>{ const p=pts[k], prev=k?pts[k-1]:null;
       return `<em>${cbProWhen(p.date)}</em><b class="cb-num">${cbDisp(p.v)}</b>`
         +(prev?`<span>전날보다 <b class="cb-num" style="${cbGainStyle(p.v-prev.v,false)}">${cbSignDisp(p.v-prev.v)}</b></span>`:'')
         +(k>1?`<span>${cbProMd(first.date)}보다 <b class="cb-num" style="${cbGainStyle(p.v-first.v,false)}">${cbSignDisp(p.v-first.v)}</b></span>`:''); }};
-  return `<div class="pro-chart" data-chart="home" onmousemove="cbProHover(event,'home')" onmouseleave="cbProHover(null,'home')">`
+  return cbRangeBtn('home')+`<div class="pro-chart${cbRangeCls('home')}" data-chart="home" data-range="home" onmousemove="cbProHover(event,'home')" onmouseleave="cbProHover(null,'home')">`
     +`<svg viewBox="0 0 ${W} ${H}" class="pro-svg" role="img" aria-label="투자자산 추이 ${cbProMd(first.date)} ${cbDisp(first.v)}에서 ${cbProMd(last.date)} ${cbDisp(last.v)}">`
     +cbAmtGridSvg(ticks,Y,pl,W-pr)+xt
     +`<defs><linearGradient id="pro-home-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".22"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs>`
     +`<path class="pro-area" d="${line}L${X(pts.length-1).toFixed(1)},${H-pb}L${pl},${H-pb}Z" fill="url(#pro-home-fill)"/>`
     +`<path class="pro-draw" pathLength="1" d="${line}" fill="none" stroke="var(--acc)" stroke-width="1.8" stroke-linejoin="round"/>`
     +`<circle class="pro-end" cx="${X(pts.length-1).toFixed(1)}" cy="${Y(last.v).toFixed(1)}" r="3.5" fill="var(--acc)"/></svg>`
-    +cbProXhHtml('home')+`</div>`;
+    +cbRangeHtml('home')+cbProXhHtml('home')+`</div>`;
 }
 function cbDashTf(tf){ _cdashTf=CB_DASH_TF.some(x=>x[0]===tf)?tf:'1Y'; cbRenderDash(); cbRestoreFilterFocus('cb-cdash','data-tf',_cdashTf); }
 // 보유 상위 5 — 같은 사람의 같은 종목은 계좌를 합친 한 줄(cbMergeRows). 현금은 뺀다. '오늘' = 시세 연동 주식·코인의 전일 대비(시세 미조회면 —).
@@ -1623,7 +1732,7 @@ function cbRenderDash(){
   const tr=cbInvestTrend(hist, ownerF, new Date(), days||36600);
   const vs=tr?tr.pts.map(p=>p.v):[];
   const chart=`<section class="cb-panel pro-p pro-c8" data-k="trend">${cbProHead('투자자산 추이',cbProSeg(CB_DASH_TF.map(x=>[x[0]]),_cdashTf,'cbDashTf','tf','기간'),'매일 오후 남는 투자자산 기록입니다. 넣은 돈이 섞인 금액이라 수익률이 아닙니다 — 넣은 돈을 뺀 수익률은 성과 화면에 있습니다.')}`
-    +(tr?cbDashTrendSvg(tr.pts)
+    +(tr?cbDashTrendSvg(tr.pts,0,{sig:[ownerF||'전체',_cdashTf,tr.pts.length,tr.first.date,tr.last.date].join('|'),flows:cbHomeFlowMap(hist,ownerF)})
       +`<div class="pro-stats"><span>기간 변화 <b class="cb-num" style="${cbGainStyle(tr.change,false)}">${cbSignDisp(tr.change)}</b></span><span>최고 <b class="cb-num">${cbDisp(Math.max(...vs))}</b></span><span>최저 <b class="cb-num">${cbDisp(Math.min(...vs))}</b></span><span class="pro-stats-r">${tr.pts.length}일 기록 · 입금 포함 금액 <button type="button" class="pro-link" onclick="switchView('perf2')">수익률 ›</button></span></div>`
       :`<p class="pro-empty">기록이 이틀 이상 쌓이면 추이를 보여 드립니다.</p>`)+`</section>`;
   // 자산 배분 — 지금 비중 vs 매크로 비중 제안(2026-12-10 사용자 결정: 직접 적던 목표 비중 대신, pages/macro-tilt.js 의 mtlDashAllocHtml)
@@ -1645,7 +1754,11 @@ function cbTrendFit(){
   const box=document.querySelector('#cb-cdash .pro-chart[data-chart="home"]'), c=window._cbProCharts&&window._cbProCharts.home;
   if(!box||!c||!Array.isArray(c.src)) return;
   const w=box.clientWidth;
-  if(w>0&&Math.abs(w-c.W)>=2) box.outerHTML=cbDashTrendSvg(c.src,w);
+  if(w>0&&Math.abs(w-c.W)>=2){
+    // 그린 글에는 구간 재기 버튼이 그림 앞에 붙어 있다 — 버튼은 그대로 두고 그림만 바꾼다(outerHTML 로 넣으면 버튼이 둘이 된다)
+    const tmp=document.createElement('div'); tmp.innerHTML=cbDashTrendSvg(c.src,w,c.opts);
+    const fresh=tmp.querySelector('.pro-chart'); if(fresh) box.replaceWith(fresh);
+  }
 }
 // 보유 상위 표 칸 막대(비중·수익률) — 표가 카드보다 넓어지면 막대만 접고 숫자는 그대로 둔다.
 // 표 폭은 종목 이름 길이·소유주 칸·'오늘' 값에 따라 달라 창 폭 하나로 정할 수 없다
@@ -1928,6 +2041,33 @@ switchView = function(id, btn){
   if(typeof _recordViewHistory==='function') _recordViewHistory(id);
 };
 
+// 소유주 탭 물 움직임(사용자 결정 2026-12-14 B안 '카드마다 차오르기') — 소유주 버튼을 눌러 사람이 바뀌면 메뉴를 누를 때와 똑같이
+// 위 카드부터 아래에서 물이 차오르며 새 사람의 숫자가 드러난다(cbMarkEntering + cbCountUp — 카드 0.9초·그림 속 물 약 4초, 메뉴와 같은 시간).
+// 사람이 소유주 버튼을 손으로 누를 때만 돈다 — 새로고침·기간/연도 버튼·세전/세후·다시 그리기에는 돌지 않는다.
+// 움직임 줄이기면 liqEnter 와 CSS 가 아무것도 움직이지 않는다(메뉴와 같다).
+const CB_OWNER_TAB_SEL='#page-head .owner-tabs:not(.cb-div-basis),#cf-owner-bar,#bubble-owner-bar,#owner-tabs-container';
+function cbOwnerTabKey(b){ return b?String(b.getAttribute('data-owner')||b.textContent||'').trim():''; }
+function cbOwnerTabHost(b){
+  const host=b&&b.closest?b.closest('.owner-btn')?.parentElement:null;
+  return host&&host.matches&&host.matches(CB_OWNER_TAB_SEL)?host:null;
+}
+(function cbOwnerTabWatch(){
+  if(typeof document==='undefined'||typeof document.addEventListener!=='function') return;
+  let press=null;
+  // 누르기 전(잡는 단계)에 지금 고른 사람을 적어 두고, 버튼이 화면을 다시 그린 뒤(거품 단계)에 사람이 바뀌었는지 본다
+  document.addEventListener('click',e=>{
+    const host=cbOwnerTabHost(e.target);
+    press=host?{sel:host.id?'#'+host.id:CB_OWNER_TAB_SEL.split(',')[0], before:cbOwnerTabKey(host.querySelector('.owner-btn.active'))}:null;
+  },true);
+  document.addEventListener('click',()=>{
+    const p=press; press=null; if(!p) return;
+    const host=document.querySelector(p.sel), after=cbOwnerTabKey(host&&host.querySelector('.owner-btn.active'));
+    if(!after||after===p.before) return;
+    const id=document.querySelector('.view-section.active')?.id?.replace('view-','');
+    if(!id) return;
+    cbMarkEntering(id); cbCountUp(id);
+  });
+})();
 // 데이터 변경/갱신 시 활성 페이지 재렌더
 const _cbOrigChangeOwner = changeOwner;
 changeOwner = function(owner, btn){

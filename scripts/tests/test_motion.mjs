@@ -48,7 +48,7 @@ assert.ok(bodyCls.has('cb-page-entering'), '제목 줄 표시');
 assert.equal(timers.at(-1)[1], 1000);
 timers.at(-1)[0]();
 assert.ok(!cls.has('is-entering') && !bodyCls.has('cb-page-entering'), '시간이 지나면 떼어 재렌더가 움직이지 않게');
-assert.equal((cobalt.match(/cbMarkEntering\(id\);/g) || []).length, 2, '코발트·레거시 화면 모두 표시');
+assert.equal((cobalt.match(/cbMarkEntering\(id\);/g) || []).length, 3, '코발트·레거시 화면 + 소유주 탭(2026-12-14 B안) 모두 표시');
 
 // 로그인: 인증 경로는 그대로, 버튼 색은 토큰, 보기 버튼·Caps Lock 안내
 assert.match(script, /loginToggleReveal\(false\);\n\s*await _loginFadeOut\(\);\n\s*_startDashboardAfterAuth\(\);/, '성공 시 숨김 → 페이드 → 대시보드');
