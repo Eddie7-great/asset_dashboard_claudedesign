@@ -3055,6 +3055,16 @@ details:not([open])>summary .mtl-link::after{transform:rotate(-90deg)}
    채움 막대(목표·한도 대비 얼마나 찼나)는 유리관: 둥근 관(--tube-h) + 위 빛줄, 물은 끝이 평평하고 위쪽에 옅은 빛 띠.
    움직임은 JS 가 clip-path 로만 한다(들어올 때 한 번·줄에 마우스) — 멈춘 모양은 이 CSS 그대로. 물이 맡은 그림의 원래 등장 움직임은 .lq-on 으로 끈다. */
 .lq-on{animation:none!important}
+/* 화면 들어가기 = 카드마다 아래부터 물이 차오르며 드러난다(2026-12-14 사용자 결정 B안). 물이 드러내는 동안(.lq-page, liqEnter 가 붙인다)
+   카드는 '살짝 떠오르기'의 자리 움직임만 하고 흐려졌다 진해지기는 뺀다 — 물이 지나간 곳은 바로 또렷하다. 시간·간격·높이는 cbPageRise 그대로.
+   수면 선·옅은 물 빛은 본문 위 겹(.lq-page-ov) 하나에 그리고 0.9초 안에 걷는다. 그래프 면의 물 몸통·수면 선도 차는 동안만. */
+@keyframes cbPageLift{from{transform:translateY(var(--rise-page))}to{transform:none}}
+.lq-page.is-entering .cb-scroll>*,.lq-page.is-entering #portfolio-tables>*,.view-section.lq-page.is-entering>:not(.cb-scroll):not(:has(#portfolio-tables)){animation-name:cbPageLift}
+.lq-page-ov{position:fixed;z-index:20;pointer-events:none;overflow:hidden}
+.lq-page-ov stop{stop-color:var(--acc)}
+.lq-page-crest{fill:none;stroke:var(--acc);stroke-opacity:.45;stroke-width:1.8;stroke-linecap:round}
+.lq-area-body{fill:var(--acc);fill-opacity:.13}
+.lq-area-crest{fill:none;stroke:var(--acc);stroke-opacity:.55;stroke-width:1.6;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .fin-goal-row-pct>.fin-meter,.fin-mc-track,.cb-tax-deduction-track,.cb-tax-ts-bar,.cb-gift-sum-bar{position:relative;height:var(--tube-h);border-radius:calc(var(--tube-h)/2);background:var(--tube-bg);box-shadow:inset 0 0 0 1px var(--bd);overflow:hidden}
 .fin-goal-row-pct>.fin-meter::after,.fin-mc-track::after,.cb-tax-deduction-track::after,.cb-tax-ts-bar::after,.cb-gift-sum-bar::after{content:'';position:absolute;z-index:2;left:calc(var(--tube-h)/2);right:calc(var(--tube-h)/2);top:2px;height:1px;border-radius:1px;background:var(--glass-side);pointer-events:none}
 .fin-goal-row-pct>.fin-meter>i,.fin-mc-track>i,.cb-tax-deduction-track>span{position:relative;border-radius:0}
