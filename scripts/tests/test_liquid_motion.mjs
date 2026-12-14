@@ -1,5 +1,5 @@
 // 물 움직임(2026-12-13 사용자 결정 — '꾸물꾸물' 시안 C 빼고 전부, 같은 모양 그림은 다른 화면도 같게) — pages/liquid.js.
-// 들어올 때 한 번만 물처럼 차오르고 3초 안에 멈춘다. 물 끝은 실제 값을 넘지 않고, 멈춘 모양은 원래 그림 그대로(clip-path 를 걷는다).
+// 들어올 때 한 번만 물처럼 차오르고 4초 안에 멈춘다(2026-12-14 '전혀 안 보인다' → 카드가 드러난 뒤 시작·더 길게). 화면 들어가기는 카드마다 물이 차오른다(B안). 물 끝은 실제 값을 넘지 않고, 멈춘 모양은 원래 그림 그대로(clip-path 를 걷는다).
 // 움직임 줄이기면 아무것도 하지 않고, 할 일이 없으면 rAF 시계를 멈춘다(유리판 위 계속 움직임은 비싸다).
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -13,9 +13,9 @@ const ws = read('workspace-ui.css'), style = read('style.css'), html = read('ind
 // ── 가짜 브라우저: rAF 는 손으로 돌린다 ──
 function makeCtx({ reduce = false } = {}) {
   let raf = [], now = 0, mos = 0
-  const listeners = {}
+  const listeners = {}, bodyKids = []
   const ctx = vm.createContext({
-    Math, Number, Object, Set, WeakMap, Map, parseFloat,
+    Math, Number, Object, Set, WeakMap, Map, parseFloat, innerHeight: 900,
     matchMedia: q => ({ matches: reduce && /reduce/.test(q) }),
     requestAnimationFrame: fn => { raf.push(fn); return raf.length },
     setTimeout: () => 1, clearTimeout: () => {},
@@ -24,6 +24,7 @@ function makeCtx({ reduce = false } = {}) {
       addEventListener: (k, fn) => { listeners[k] = fn },
       createElementNS: (ns, tag) => fakeSvg(tag),
       getElementById: () => null,
+      body: { appendChild(c) { c.isConnected = true; bodyKids.push(c) } },
     },
   })
   vm.runInContext(liq.replace(/^const /gm, 'var ').replace(/^let /gm, 'var '), ctx)
@@ -31,12 +32,14 @@ function makeCtx({ reduce = false } = {}) {
   ctx.__pending = () => raf.length
   ctx.__mos = () => mos
   ctx.__listeners = listeners
+  ctx.__body = bodyKids
   return ctx
 }
 function fakeSvg(tag) {
   const attrs = {}
-  return { tag, attrs, id: '', children: [], setAttribute(k, v) { attrs[k] = String(v) }, removeAttribute(k) { delete attrs[k] },
-    appendChild(c) { this.children.push(c) }, remove() { this.removed = true } }
+  return { tag, attrs, id: '', children: [], style: {}, setAttribute(k, v) { attrs[k] = String(v) }, removeAttribute(k) { delete attrs[k] },
+    getAttribute(k) { return attrs[k] }, appendChild(c) { this.children.push(c) }, append(...cs) { this.children.push(...cs) },
+    remove() { this.removed = true; this.isConnected = false } }
 }
 function fakeEl(o = {}) {
   const cls = new Set(o.cls || [])
@@ -73,7 +76,8 @@ const polyYs = cp => [...cp.matchAll(/% (-?[\d.]+)px/g)].map(m => +m[1])
   assert.ok(maxX <= 120 + 1e-9, `물 끝이 막대 길이(120)를 넘었다: ${maxX}`)
   assert.ok(maxX > 100, '물이 끝까지 차오른다')
   assert.equal(fill.style.clipPath, '', '멈춘 모양은 원래 막대 그대로')
-  assert.ok(frames / 60 < 3.2, `3초 안에 멈춘다(${(frames / 60).toFixed(2)}초)`)
+  assert.ok(frames / 60 > c.LIQ_T.start + c.LIQ_T.tubeFill, '카드가 드러난 뒤 시작해 천천히 찬다(카드에 가려 안 보이던 문제)')
+  assert.ok(frames / 60 < 4, `4초 안에 멈춘다(${(frames / 60).toFixed(2)}초)`)
   assert.equal(c.__pending(), 0, '할 일이 없으면 시계를 멈춘다')
   // 증여처럼 조각이 여럿(이미 한 몫 0~60 + 계획 몫 60~100): 물 앞면 하나가 이어서 지나간다
   const used = fakeEl({ w: 60, h: 16 }), plan = fakeEl({ left: 60, w: 40, h: 16 }), limit = fakeEl({ tag: 'SPAN', cls: ['is-limit'], left: 90, w: 2, h: 16 })
@@ -130,15 +134,80 @@ const polyYs = cp => [...cp.matchAll(/% (-?[\d.]+)px/g)].map(m => +m[1])
 // ── ⑤ 들어올 때만: .is-entering 이 있을 때만 훑고, 움직임 줄이기면 아무것도 하지 않는다 ──
 {
   const seen = []
-  const view = on => ({ classList: { contains: c => on && c === 'is-entering' }, querySelectorAll: s => { seen.push(s); return [] } })
+  const view = on => { const cls = new Set(on ? ['is-entering'] : []); return { cls, classList: { contains: c => cls.has(c), add: c => cls.add(c), remove: c => cls.delete(c) }, querySelectorAll: s => { seen.push(s); return [] } } }
   const c = makeCtx()
-  c.liqEnter(view(true)); c.__tick()
-  assert.deepEqual(seen, [c.LIQ_TUBE_SEL, c.LIQ_COL_SEL, c.LIQ_AREA_SEL, c.LIQ_FLOW_SEL], '네 가족을 훑는다')
+  const v1 = view(true)
+  c.liqEnter(v1); c.__tick()
+  assert.deepEqual(seen, [c.LIQ_PAGE_SEL, c.LIQ_TUBE_SEL, c.LIQ_COL_SEL, c.LIQ_AREA_SEL, c.LIQ_FLOW_SEL], '카드 + 네 가족을 훑는다')
+  assert.ok(v1.cls.has('lq-page'), '물이 카드를 드러내는 동안 카드 흐림은 뺀다(CSS .lq-page)')
   seen.length = 0; c.liqEnter(view(false)); c.__tick()
   assert.equal(seen.length, 0, '.is-entering 이 없으면(시세 갱신·필터 재렌더) 돌지 않는다')
-  const r = makeCtx({ reduce: true }); r.liqEnter(view(true)); r.__tick()
+  const r = makeCtx({ reduce: true }), rv = view(true); r.liqEnter(rv); r.__tick()
   assert.equal(r.__mos(), 0, '움직임 줄이기면 감시도 하지 않는다')
+  assert.ok(!rv.cls.has('lq-page'), '움직임 줄이기면 카드 흐림 빼기도 하지 않는다(CSS 가 움직임을 다 끈다)')
   assert.ok(typeof r.__listeners.pointerover === 'function', '줄 마우스 출렁임은 문서에 하나')
+}
+
+// ── ⑤-2 화면 들어가기(사용자 결정 2026-12-14 B안): 카드마다 아래부터 물이 차오르고, 위 카드부터 차례로, 0.9초 안에 걷는다 ──
+{
+  const c = makeCtx()
+  const rect = (x, y, w, h) => ({ left: x, top: y, width: w, height: h, right: x + w, bottom: y + h })
+  const view = { classList: { contains: () => true }, getBoundingClientRect: () => rect(240, 76, 1180, 809) }
+  const parent = { children: [] }
+  const card = (y, h) => { const el = fakeEl({ w: 1174, h }); el.offsetWidth = 1174; el.parentElement = parent; el.getBoundingClientRect = () => rect(240, y, 1174, h); parent.children.push(el); return el }
+  const a = card(86, 148), b = card(246, 340), off = card(1200, 300)
+  c.liqPageCard(view, a); c.liqPageCard(view, b); c.liqPageCard(view, off)
+  assert.equal(c.__body.length, 1, '수면 선은 본문 위 겹 하나에')
+  assert.equal(a.style.clipPath, 'inset(100% 0 0 0)', '첫 장은 빈 카드(그려지기 전에)')
+  assert.equal(off.style.clipPath, undefined, '화면 밖 카드는 물 없이 자리만 떠오른다')
+  let frames = 0, aDoneFirst = false, sawRise = false
+  while (c.__pending() && frames < 200) {
+    c.__tick(); frames++
+    if (a.style.clipPath === '' && b.style.clipPath !== '') aDoneFirst = true
+    const ys = (b.style.clipPath || '').startsWith('polygon') ? [...b.style.clipPath.matchAll(/px (-?[\d.]+)px/g)].map(m => +m[1]).slice(0, 25) : []
+    if (ys.length && Math.max(...ys) < 300 && Math.min(...ys) > 40) sawRise = true
+  }
+  assert.ok(aDoneFirst, '위 카드가 먼저 다 차오른다(--stagger-page 순서)')
+  assert.ok(sawRise, '아래부터 물결진 수면이 올라간다')
+  assert.equal(a.style.clipPath, ''); assert.equal(b.style.clipPath, '', '다 차면 잘라 낸 것을 걷는다(원래 카드 그대로)')
+  assert.ok(c.__body[0].removed, '겹도 걷는다(남는 그림 없음)')
+  assert.ok(frames / 60 <= 1, `1초(CB_ENTER_MS) 안에 끝난다(${(frames / 60).toFixed(2)}초)`)
+  // 다른 화면으로 옮기면 앞 화면 카드 물을 바로 걷는다(숨은 카드에 선이 남지 않게)
+  const d = card(86, 148); c.liqPageCard(view, d); c.__tick()
+  assert.ok(String(d.style.clipPath).length > 0)
+  c.liqEnter(null)
+  assert.equal(d.style.clipPath, '', '옮기면 바로 원래 카드')
+}
+
+// ── ⑤-3 그래프 면: 차는 동안만 물 몸통·수면 선, 다 차면 잘라 낸 것과 함께 걷는다 ──
+{
+  const c = makeCtx()
+  const svg = fakeSvg('svg'), after = []
+  const area = Object.assign(fakeSvg('path'), { ownerSVGElement: svg, isConnected: true, cls: new Set(), getBBox: () => ({ x: 40, y: 20, width: 600, height: 200 }), after: g => after.push(g) })
+  area.classList = { add: k => area.cls.add(k) }
+  area.setAttribute('d', 'M40,120L640,20L640,220L40,220Z')
+  c.liqArea(area)
+  assert.ok(area.cls.has('lq-on'), '원래 나타남은 끈다')
+  const g = after[0], [body, crest] = g.children
+  assert.equal(body.attrs.class, 'lq-area-body'); assert.equal(crest.attrs.class, 'lq-area-crest')
+  let frames = 0, sawWater = false
+  while (c.__pending() && frames < 400) { c.__tick(); frames++; if ((body.attrs.d || '').length > 10 && g.attrs.opacity === '1') sawWater = true }
+  assert.ok(sawWater, '차는 동안 물 몸통이 보인다')
+  assert.equal(area.attrs['clip-path'], undefined, '다 차면 원래 면 그대로')
+  assert.ok(g.removed, '물 몸통·수면 선은 지운다')
+  assert.ok(frames / 60 > c.LIQ_T.start + c.LIQ_T.areaDur && frames / 60 < 4, `카드가 드러난 뒤 시작해 4초 안에(${(frames / 60).toFixed(2)}초)`)
+}
+
+// ── ⑤-4 시간표: 카드 물은 1초 안, 그림 속 물은 카드가 드러난 뒤 시작해 모두 4초 안에 멈춘다 ──
+{
+  const T = makeCtx().LIQ_T
+  assert.equal(T.pageStagger * 1000, 70, '카드 차례 간격 = --stagger-page(70ms)')
+  assert.match(style, /--stagger-page:70ms;/)
+  assert.ok(T.pageStagger * 4 + T.pageDur <= 1, '카드 물은 CB_ENTER_MS(1초) 안에')
+  assert.ok(T.start >= T.pageDur, '그림 속 물은 첫 카드가 다 드러난 뒤 시작')
+  assert.ok(T.start + T.tubeStagger * 6 + T.tubeFill + T.tubeSettle <= 4, '유리관 4초 안')
+  assert.ok(T.start + T.colStagger * 11 + T.colDur * 1.4 <= 4, '물기둥(12달) 4초 안')
+  assert.ok(T.start + T.areaDur * 1.25 <= 4 && T.start + T.flowDur <= 4, '면·생키 4초 안')
 }
 
 // ── ⑥ 연결: 들어갈 때(cbMarkEntering)·선택 표시(cbSegPlace)·로딩(bootStart) ──
@@ -168,6 +237,12 @@ const start = ws.indexOf('/* ===== 물 움직임(2026-12-13'), glass = ws.indexO
 assert.ok(start > 0 && start < glass, '물 움직임 블록은 유리 블록(맨 끝) 앞')
 const block = ws.slice(start, glass).replace(/\/\*[\s\S]*?\*\//g, '')
 assert.match(block, /\.lq-on\{animation:none!important\}/)
+assert.match(block, /@keyframes cbPageLift\{from\{transform:translateY\(var\(--rise-page\)\)\}to\{transform:none\}\}/, '물이 드러내는 동안 카드는 자리만 떠오른다(높이 토큰 그대로)')
+assert.match(block, /\.lq-page\.is-entering \.cb-scroll>\*,\.lq-page\.is-entering #portfolio-tables>\*,\.view-section\.lq-page\.is-entering>:not\(\.cb-scroll\):not\(:has\(#portfolio-tables\)\)\{animation-name:cbPageLift\}/, '카드 묶음은 cbPageRise 와 같다')
+assert.ok(ws.includes('.is-entering .cb-scroll>*,.is-entering #portfolio-tables>*,.view-section.is-entering>:not(.cb-scroll):not(:has(#portfolio-tables)){animation:cbPageRise'), 'cbPageRise 묶음이 바뀌면 LIQ_PAGE_SEL 도')
+assert.equal(makeCtx().LIQ_PAGE_SEL, '.cb-scroll>*,#portfolio-tables>*,:scope>:not(.cb-scroll):not(:has(#portfolio-tables))')
+assert.match(block, /\.lq-page-ov\{position:fixed;z-index:20;pointer-events:none;overflow:hidden\}/, '겹은 누름을 막지 않고 아래 탭(900)·창보다 아래')
+assert.match(block, /\.lq-page-ov stop\{stop-color:var\(--acc\)\}/); assert.match(block, /\.lq-area-crest\{[^}]*vector-effect:non-scaling-stroke\}/)
 assert.match(block, /\.fin-goal-row-pct>\.fin-meter,\.fin-mc-track,\.cb-tax-deduction-track,\.cb-tax-ts-bar,\.cb-gift-sum-bar\{position:relative;height:var\(--tube-h\);border-radius:calc\(var\(--tube-h\)\/2\);background:var\(--tube-bg\);box-shadow:inset 0 0 0 1px var\(--bd\);overflow:hidden\}/, '다섯 곳이 같은 유리관')
 assert.match(block, /::after\{content:'';position:absolute;z-index:2;[^}]*background:var\(--glass-side\)/, '관 위 빛줄은 유리 토큰')
 assert.match(block, /\.boot-mark\.is-liquid rect\[class\^="boot-bar"\]\{display:none\}/, '물이 붙으면 원래 막대를 숨긴다(움직임 줄이기면 안 붙는다)')
@@ -175,4 +250,4 @@ assert.doesNotMatch(block, /#[0-9a-f]{3,6}\b|rgba?\(|font-size:\s*\d|animation:c
 assert.match(style, /--tube-h:16px;--liq-sheen:rgba\(255,255,255,\.32\);/, '라이트 토큰')
 assert.match(style, /\[data-theme="dark"\] \{[\s\S]*?--liq-sheen:rgba\(255,255,255,\.14\)\n\s*\}/, '다크 토큰')
 assert.match(style, /:root, body \{\n[^\n]*\n\s*--tube-bg:color-mix\(in srgb,var\(--tx\) 5%,transparent\);/, '테마 따라 바뀌는 관 바탕은 body 에도')
-console.log('PASS: 물 움직임(유리관 물 끝·기둥·선택 표시 물방울·들어올 때만·움직임 줄이기·연결·CSS)')
+console.log('PASS: 물 움직임(유리관 물 끝·기둥·화면 들어가기 카드 물·면·시간표·선택 표시 물방울·들어올 때만·움직임 줄이기·연결·CSS)')

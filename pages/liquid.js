@@ -1,31 +1,39 @@
 // ── 물 움직임(사용자 결정 2026-12-13 '꾸물꾸물' 시안 — C 빼고 A·B·D·E·F·G, 같은 모양 그림이 있는 다른 화면도 같은 규칙) ──
 // 화면에 들어올 때(.is-entering) 한 번만, 이미 있는 그림이 물처럼 차오르고 물 끝이 잠깐 출렁이다 멈춘다.
+//   화면 들어가기 = 카드마다 아래부터 물이 차오르며 드러난다(H, 사용자 결정 2026-12-14 B안) — 위 카드부터 차례로('떠오르기' 순서 그대로).
 //   채움 막대(목표·한도 대비 얼마나 찼나) = 유리관 속 물이 왼쪽부터 차오르고 끝 면이 안쪽으로만 출렁인다(B).
 //     목표 '모은 비율'·목표 달성 확률·세금 카드 공제 막대·연금 납입 한도·증여 공제 한도. 줄에 마우스를 올리면 끝 면만 살짝 다시.
 //   세로 막대(배당 12달·현금 흐름 6개월) = 물기둥이 아래부터 차례로 차오르고 윗면이 출렁이다 평평해진다(E).
-//   그래프 아래 면(홈 추이·성과 낙폭·투자자산 추이·은퇴 추정) = 바닥부터 물이 차올라 선까지 채운다(D).
+//   그래프 아래 면(홈 추이·성과 낙폭·투자자산 추이·은퇴 추정) = 바닥부터 물이 차올라 선까지 채운다(D). 차는 동안만 물 색·수면 선.
 //   현금 흐름 생키 = 돈의 흐름이 왼쪽에서 오른쪽으로 물처럼 흘러 들어간다(F).
 //   기간·소유주 선택 표시 = 누를 때만 물방울처럼 앞쪽 끝이 먼저 늘어나고 뒤쪽이 따라붙는다(G, cobalt.js cbSegPlace 가 부른다).
 //   로그인 뒤 로딩 화면 막대 셋 = 단계마다 관에 물이 차오르고 기포가 오른다(A, core/auth-boot.js bootStart 가 부른다).
+// 그림 속 물은 카드가 다 드러난 뒤(LIQ_T.start)에 시작한다 — 카드와 같이 돌면 흐린 카드 뒤에서 다 차 버려 안 보였다(2026-12-14 Eddie '전혀 안 보인다').
 // 지킬 것: 물 끝은 실제 값을 넘지 않는다(출렁임은 안쪽으로만·그림 밖은 비어 있다), 멈춘 모양은 원래 그림 그대로(잘라 낸 것을 걷는다),
 // 시세 갱신·필터 재렌더에는 돌지 않는다(.is-entering 동안 그려진 것만), 움직임 줄이기면 아무것도 하지 않는다(처음부터 끝 모양),
-// 할 일이 없으면 시계를 멈춘다(유리판 위에서 계속 움직이면 화면 전체를 다시 그려 비싸다 — 로딩 화면만 걷힐 때까지).
+// 4초 안에 멈추고 할 일이 없으면 시계를 멈춘다(유리판 위에서 계속 움직이면 화면 전체를 다시 그려 비싸다 — 로딩 화면만 걷힐 때까지).
 const LIQ_TUBE_SEL = '.fin-goal-row-pct>.fin-meter,.fin-mc-track,.cb-tax-deduction-track,.cb-tax-ts-bar,.cb-gift-sum-bar';
 const LIQ_TUBE_ROW_SEL = '.fin-goal-row,.fin-mc-row,.cb-tax-summary-card,.cb-tax-ts-row,.cb-gift-sum-row';
 const LIQ_COL_SEL = '.cb-divm-bar>i,.cf-stack-bar';
 const LIQ_AREA_SEL = '.pro-chart[data-chart="home"] .pro-area,.pro-chart[data-chart="perf"] .pro-area,.fin-nw-area,.sim-ret-area';
 const LIQ_FLOW_SEL = 'svg.cf-sankey-svg';
+// 화면 들어가기 카드 = workspace-ui.css 의 cbPageRise 와 같은 묶음(카드 판·보유 목록 판·그 밖의 화면 맨 위 자식)
+const LIQ_PAGE_SEL = '.cb-scroll>*,#portfolio-tables>*,:scope>:not(.cb-scroll):not(:has(#portfolio-tables))';
 const LIQ_WATCH_MS = 1000;   // cobalt.js CB_ENTER_MS 와 같다 — 그동안 새로 그려진 그림도 차오른다(CSS 등장 움직임과 같은 규칙)
-// 시간(초). 유리관: 차오르기 1.1초 + 출렁임이 사라지기까지 약 2.6초. 기둥: 1.2초에 차고 0.6초 더 출렁. 면 1.6초, 생키 1.8초, 선택 표시 0.42초.
-const LIQ_T = { tubeDelay: .12, tubeStagger: .07, tubeFill: 1.1, tubeSettle: 2.6, colDur: 1.2, colStagger: .06, areaDelay: .25, areaDur: 1.6, flowDelay: .2, flowDur: 1.8, seg: .42 };
+// 시간(초). 카드 물: 하나 0.62초, 위 카드부터 0.07초(--stagger-page) 간격 → 0.9초 안에 다 드러난다.
+// 그림 속 물은 0.75초(start)부터: 유리관 1.7초에 차고 1.1초 출렁(관마다 0.07초 간격), 기둥 1.6초(달마다 0.09초 간격), 면 2.0초, 생키 2.2초 — 모두 4초 안에 멈춘다. 선택 표시 0.42초.
+const LIQ_T = { start: .75, pageDur: .62, pageStagger: .07, tubeStagger: .07, tubeFill: 1.7, tubeSettle: 1.1, colStagger: .09, colDur: 1.6, areaDur: 2.0, flowDur: 2.2, seg: .42 };
 const _liqJobs = new Set();
 const _liqElJobs = new WeakMap();   // 그림 하나 → 도는 일 하나(다시 들어오면 앞 일을 끝내고 새로)
-let _liqRaf = 0, _liqLast = 0, _liqMo = null, _liqWatchT = 0, _liqUid = 0, _liqSession = 0;
+const _liqPageJobs = new Set();     // 화면 들어가기 카드 물(다른 화면으로 옮기면 한꺼번에 걷는다)
+let _liqRaf = 0, _liqLast = 0, _liqMo = null, _liqWatchT = 0, _liqUid = 0, _liqSession = 0, _liqPageOv = null;
 
 function liqReduced(){ return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; }
 function liqCan(){ return typeof requestAnimationFrame === 'function' && typeof document !== 'undefined' && !liqReduced(); }
 function liqEase(u){ u = Math.min(1, Math.max(0, u)); return 1 - Math.pow(1 - u, 3); }
 function liqEaseIO(u){ u = Math.min(1, Math.max(0, u)); return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+function liqEaseOut2(u){ u = Math.min(1, Math.max(0, u)); return 1 - Math.pow(1 - u, 2.2); }
+function liqWave(x, t, seed){ return Math.sin(x * .0154 + t * 5.2 + seed) * .62 + Math.sin(x * .0378 - t * 7.4 + seed * 2) * .38; }
 
 // ── 시계 하나: 할 일(job.step(t) 가 false 를 돌려주면 끝, end() 로 원래 모양)이 있을 때만 돈다 ──
 function liqAdd(job){
@@ -58,8 +66,11 @@ function liqTick(now){
 // ── 화면에 들어올 때: cbMarkEntering 이 부른다. 지금 그려진 것 + 1초 안에 새로 그려지는 것을 한 번씩 ──
 function liqEnter(view){
   liqWatchStop();
+  _liqPageJobs.forEach(liqStop);   // 앞 화면의 카드 물은 걷는다(숨은 카드에 물 선이 남지 않게)
+  if (typeof document !== 'undefined' && document.querySelectorAll) document.querySelectorAll('.lq-page').forEach(e => e.classList.remove('lq-page'));
   if (!view || !liqCan()) return;
   _liqSession++;   // 로딩 화면이 걷힐 때처럼 같은 화면에 다시 들어오면 다시 차오른다(CSS 등장 움직임도 다시 돈다)
+  view.classList.add('lq-page');   // 물이 드러내는 동안 카드는 자리만 떠오른다(흐려졌다 진해지기는 뺀다 — workspace-ui.css)
   const scan = () => { if (view.classList.contains('is-entering')) liqScan(view); };
   if (typeof MutationObserver !== 'undefined') {
     _liqMo = new MutationObserver(recs => { if (recs.some(r => [...r.addedNodes].some(n => n.nodeType === 1))) scan(); });
@@ -79,6 +90,7 @@ function liqOnce(el){
   return el.getClientRects().length > 0;
 }
 function liqScan(view){
+  view.querySelectorAll(LIQ_PAGE_SEL).forEach(c => { if (liqOnce(c)) liqPageCard(view, c); });
   let k = 0;
   view.querySelectorAll(LIQ_TUBE_SEL).forEach(t => { if (liqOnce(t)) liqTube(t, k++, false); });
   const order = new Map();   // 그림마다 왼쪽(1월)부터 차례로
@@ -91,6 +103,57 @@ function liqScan(view){
   view.querySelectorAll(LIQ_FLOW_SEL).forEach(s => { if (liqOnce(s)) liqFlow(s); });
 }
 
+// ── H 화면 들어가기: 카드마다 아래(보이는 아래 끝)부터 물결진 수면이 올라가며 카드를 드러낸다. 수면 선과 그 아래 옅은 물 빛은
+// 화면 위 겹(.lq-page-ov, 본문 영역 크기 svg 하나)에 그리고, 다 차면 잘라 낸 것과 겹을 걷는다 — 남는 그림 없음, 카드 하나 0.62초.
+function liqPageOv(view){
+  if (_liqPageOv && _liqPageOv.view === view && _liqPageOv.svg.isConnected) return _liqPageOv;
+  const NS = 'http://www.w3.org/2000/svg', vr = view.getBoundingClientRect();
+  const bottom = Math.min(vr.bottom, typeof innerHeight === 'number' ? innerHeight : vr.bottom), W = Math.max(0, vr.width), H = Math.max(0, bottom - vr.top);
+  const svg = document.createElementNS(NS, 'svg'), defs = document.createElementNS(NS, 'defs');
+  svg.setAttribute('class', 'lq-page-ov'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  Object.assign(svg.style, { left: vr.left + 'px', top: vr.top + 'px', width: W + 'px', height: H + 'px' });   // 지금 본문 자리(재는 값)
+  svg.appendChild(defs); document.body.appendChild(svg);
+  return (_liqPageOv = { view, svg, defs, n: 0, left: vr.left, top: vr.top, bottom });
+}
+function liqPageCard(view, card){
+  const r0 = card.getBoundingClientRect(), vr = view.getBoundingClientRect(), vb = Math.min(vr.bottom, typeof innerHeight === 'number' ? innerHeight : vr.bottom);
+  if (!(r0.width > 8 && r0.height > 8) || r0.bottom <= vr.top || r0.top >= vb) return;   // 화면 밖 카드는 자리만 떠오른다
+  const NS = 'http://www.w3.org/2000/svg', ov = liqPageOv(view), gid = 'lq-pg-' + (++_liqUid);
+  const mk = (tag, a) => { const e = document.createElementNS(NS, tag); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); return e; };
+  const grad = mk('linearGradient', { id: gid, x1: 0, x2: 0, y1: 0, y2: 1 });
+  [[0, .2], [.35, .07], [1, 0]].forEach(([o, a]) => grad.appendChild(mk('stop', { offset: o, 'stop-opacity': a })));
+  const band = mk('path', { class: 'lq-page-band', fill: `url(#${gid})` }), crest = mk('path', { class: 'lq-page-crest' });
+  ov.defs.appendChild(grad); ov.svg.append(band, crest); ov.n++;
+  const par = card.parentElement, idx = par === view ? 0 : Math.min(4, [...par.children].indexOf(card));   // CSS nth-child 지연과 같다
+  const delay = LIQ_T.pageStagger * idx, seed = idx * 1.3, W = card.offsetWidth, H = card.offsetHeight;
+  const job = {
+    step(t){
+      if (!card.isConnected || !ov.svg.isConnected) return false;
+      const u = (t - delay) / LIQ_T.pageDur;
+      if (u >= 1) return false;
+      if (u <= 0) { card.style.clipPath = 'inset(100% 0 0 0)'; return; }   // 차례가 오기 전엔 빈 카드
+      const r = card.getBoundingClientRect();
+      if (!(r.height > 0)) return false;
+      const h = Math.max(0, Math.min(r.bottom, ov.bottom) - r.top);   // 보이는 아래 끝부터(긴 표도 화면 안에서 차오른다)
+      const lev = h * (1 - liqEaseOut2(u)), A = Math.min(14, h * .06) * (1 - .5 * u) * Math.min(1, u * 6), pts = [];
+      for (let k = 0; k <= 24; k++) { const x = -4 + (W + 8) * k / 24; pts.push([x, lev + A * liqWave(x, t, seed)]); }
+      card.style.clipPath = `polygon(${pts.map(p => `${p[0].toFixed(1)}px ${Math.max(-2, p[1]).toFixed(1)}px`).join(',')},${W + 4}px ${H + 4}px,-4px ${H + 4}px)`;
+      const ox = r.left - ov.left, oy = r.top - ov.top, deep = Math.min(90, h - lev + A);
+      const line = 'M' + pts.map(p => `${(ox + p[0]).toFixed(1)},${(oy + p[1]).toFixed(1)}`).join('L');
+      band.setAttribute('d', line + `L${(ox + W + 4).toFixed(1)},${(oy + lev + deep).toFixed(1)}L${(ox - 4).toFixed(1)},${(oy + lev + deep).toFixed(1)}Z`);
+      crest.setAttribute('d', line);
+      const fade = u > .8 ? ((1 - u) / .2).toFixed(3) : '1';   // 다 찰 무렵 물 선이 사라진다
+      band.setAttribute('opacity', fade); crest.setAttribute('opacity', fade);
+    },
+    end(){
+      card.style.clipPath = ''; band.remove(); crest.remove(); grad.remove(); _liqPageJobs.delete(job);
+      if (--ov.n <= 0) { ov.svg.remove(); if (_liqPageOv === ov) _liqPageOv = null; }
+    },
+  };
+  _liqPageJobs.add(job);
+  liqRun(card, job);
+}
+
 // ── B 유리관: 관 안의 채움 조각(증여는 이미 한 몫 + 계획 몫 + 넘는 몫)을 물 앞면 하나가 왼쪽부터 지나가며 드러낸다 ──
 // 물 앞면 x = 앞면 − 출렁임(0 ~ 1.8×진폭) — 늘 앞면 '안쪽'이라 실제 비율보다 길게 보이지 않는다. 지나간 조각은 잘라 내지 않는다.
 function liqTubeClip(h, front, x0, w, A, t, seed){
@@ -98,30 +161,34 @@ function liqTubeClip(h, front, x0, w, A, t, seed){
   if (front <= x0 + .3) return 'inset(0 100% 0 0)';
   const pts = [];
   for (let k = 0; k <= 8; k++) {
-    const y = -1 + (h + 2) * k / 8, wv = Math.sin(y * .42 + t * 4.4 + seed) * .6 + Math.sin(y * .9 - t * 6.2 + seed) * .4;
+    const y = -1 + (h + 2) * k / 8, wv = Math.sin(y * .42 + t * 5.5 + seed) * .6 + Math.sin(y * .9 - t * 7.7 + seed) * .4;
     pts.push(`${Math.min(w + 1, front - x0 - A * (1 + wv) * .9).toFixed(2)}px ${y.toFixed(2)}px`);
   }
   return `polygon(-1px -1px,${pts.join(',')},-1px ${h + 1}px)`;
 }
+// 차오르는 동안 앞면이 기울며 출렁이고(처음·끝은 천천히), 끝에 닿으면 크게 출렁였다 1.1초에 잦아든다
 function liqTube(tube, k, hover){
   const segs = [...tube.children]
     .filter(f => (f.tagName === 'I' || (f.tagName === 'SPAN' && !f.classList.contains('is-limit'))) && f.offsetWidth > 0)
     .map(f => ({ f, x0: f.offsetLeft, w: f.offsetWidth, h: f.offsetHeight }));
   if (!segs.length) return;
   const end = Math.max(...segs.map(s => s.x0 + s.w)), start = Math.min(...segs.map(s => s.x0));
-  const A0 = Math.min(6.5, tube.clientHeight * .36), seed = k * 1.7;
+  const A0 = Math.min(10, tube.clientHeight * .62), seed = k * 1.7;
   const prev = _liqElJobs.get(tube);
-  if (hover && prev && _liqJobs.has(prev)) { prev.kick = Math.max(prev.kick || 0, prev.t); return; }   // 출렁이는 중이면 진폭만 다시
-  const delay = hover ? 0 : LIQ_T.tubeDelay + LIQ_T.tubeStagger * Math.min(k, 8);
+  if (hover && prev && _liqJobs.has(prev)) { if (prev.t >= prev.kick) { prev.kick = prev.t; prev.amp = .8; } return; }   // 다 찬 뒤면 끝 면만 다시, 차는 중이면 그대로
+  const delay = hover ? 0 : LIQ_T.start + LIQ_T.tubeStagger * Math.min(k, 6);
   const job = {
-    kick: hover ? 0 : null,
+    kick: hover ? 0 : delay + LIQ_T.tubeFill,   // 끝 면이 출렁이기 시작하는 때(물이 끝에 닿을 때·마우스를 올린 때)
+    amp: hover ? .8 : 1,
     step(t){
       if (!tube.isConnected) return false;
-      const u = (t - delay) / LIQ_T.tubeFill;
-      const front = hover ? end : start + (end - start) * liqEase(u);
-      const since = this.kick != null ? t - this.kick : t - delay;
-      const A = u < 0 && !hover ? 0 : (this.kick != null ? .7 : 1) * A0 * Math.exp(-1.1 * Math.max(0, since));
-      if (since > LIQ_T.tubeSettle && u >= 1) return false;
+      const u = hover ? 1 : (t - delay) / LIQ_T.tubeFill, front = start + (end - start) * liqEaseIO(u);
+      let A = 0;
+      if (u >= 1) {
+        const s = Math.max(0, t - this.kick);
+        if (s > LIQ_T.tubeSettle) return false;
+        A = this.amp * A0 * Math.exp(-2.6 * s) * (1 + .35 * Math.sin(s * 9));
+      } else if (u > 0) A = A0 * (.45 + .55 * u);
       segs.forEach(s => { s.f.style.clipPath = liqTubeClip(s.h, front, s.x0, s.w, A, t, seed); });
     },
     end(){ segs.forEach(s => { s.f.style.clipPath = ''; }); },
@@ -145,13 +212,13 @@ function liqColumn(el, k){
   const box = fills.map(f => ({ f, top: f.offsetTop, h: f.offsetHeight }));
   const top = Math.min(...box.map(b => b.top)), bot = Math.max(...box.map(b => b.top + b.h)), H = bot - top;
   if (H < 2) return;
-  const A0 = Math.min(7, H * .12), delay = LIQ_T.colStagger * k;
+  const A0 = Math.min(11, H * .2), delay = LIQ_T.start + LIQ_T.colStagger * k;
   liqRun(el, {
     step(t){
       if (!el.isConnected) return false;
       const u = (t - delay) / LIQ_T.colDur;
-      if (u >= 1.5) return false;
-      const fill = liqEase(u), lev = bot - H * fill, A = u < 0 ? 0 : A0 * Math.max(0, 1.5 - u) / 1.5 * Math.min(1, fill * 4);   // 처음엔 잔잔하게
+      if (u >= 1.4) return false;
+      const fill = liqEaseIO(u), lev = bot - H * fill, A = u <= 0 ? 0 : A0 * (u < 1 ? Math.min(1, fill * 3) : (1.4 - u) / .4);   // 처음엔 잔잔하게, 다 차면 0.6초에 잦아든다
       box.forEach(b => {
         const pts = [];
         for (let s = 0; s <= 10; s++) pts.push(`${s * 10}% ${Math.max(-1, lev + A * Math.sin(s * .9 + t * 7 + k) - b.top).toFixed(1)}px`);
@@ -162,7 +229,8 @@ function liqColumn(el, k){
   });
 }
 
-// ── D 면: 그래프 아래 면을 바닥부터 물결진 수면으로 드러낸다(물결은 차오르는 동안만, 다 차면 잘라 낸 것을 걷는다) ──
+// ── D 면: 그래프 아래 면을 바닥부터 물결진 수면으로 드러낸다. 면은 원래 옅어서(홈 .22→0) 차는 동안만 같은 모양 안에
+// 물 몸통(면 색, .lq-area-body)과 수면 선(.lq-area-crest)을 더 그리고, 다 차면 0.5초에 지운 뒤 잘라 낸 것과 함께 걷는다 ──
 function liqSvgClip(svg){
   const NS = 'http://www.w3.org/2000/svg', id = 'lq-clip-' + (++_liqUid);
   const cp = document.createElementNS(NS, 'clipPath'), p = document.createElementNS(NS, 'path');
@@ -174,24 +242,35 @@ function liqArea(area){
   let bb = null; try { bb = area.getBBox(); } catch (e) {}
   if (!svg || !bb || !(bb.width > 0 && bb.height > 0)) return;
   area.classList.add('lq-on');   // 원래 나타남(cbFade) 대신
-  const c = liqSvgClip(svg), x0 = bb.x - 2, x1 = bb.x + bb.width + 2, bot = bb.y + bb.height + 1, top = bb.y - 1;
-  const A0 = Math.min(9, bb.height * .12);
+  const NS = 'http://www.w3.org/2000/svg', c = liqSvgClip(svg), x0 = bb.x - 2, x1 = bb.x + bb.width + 2, bot = bb.y + bb.height + 1, top = bb.y - 1;
+  const A0 = Math.min(14, bb.height * .16);
+  const shape = liqSvgClip(svg); shape.p.setAttribute('d', area.getAttribute('d') || '');   // 물 몸통·수면 선은 면 모양 안에만
+  const g = document.createElementNS(NS, 'g'), body = document.createElementNS(NS, 'path'), crest = document.createElementNS(NS, 'path');
+  g.setAttribute('clip-path', `url(#${shape.id})`); g.setAttribute('aria-hidden', 'true');
+  body.setAttribute('class', 'lq-area-body'); crest.setAttribute('class', 'lq-area-crest');
+  const tint = typeof getComputedStyle === 'function' ? getComputedStyle(area).fill : '';   // 면 자기 색(낙폭은 --dn) — 그라데이션이면 CSS 기본(--acc)
+  if (/^(rgb|#)/.test(tint || '')) { body.style.fill = tint; crest.style.stroke = tint; }
+  g.append(body, crest); area.after(g);
   liqStop(_liqElJobs.get(area));
   area.setAttribute('clip-path', `url(#${c.id})`);
   liqRun(area, {
     step(t){
       if (!area.isConnected) return false;
-      const u = (t - LIQ_T.areaDelay) / LIQ_T.areaDur;
-      if (u >= 1) return false;
-      const fill = liqEase(u), lev = bot - (bot - top) * fill, A = u < 0 ? 0 : A0 * Math.pow(1 - u, 1.2) * Math.min(1, fill * 4);
-      let d = `M${x0.toFixed(1)},${(bot + 2).toFixed(1)}`;
-      for (let k = 0; k <= 40; k++) {
-        const x = x0 + (x1 - x0) * k / 40, r = k / 40;
-        d += `L${x.toFixed(1)},${(lev + A * (Math.sin(r * 18 + t * 4.2) * .65 + Math.sin(r * 41 - t * 5.7) * .35)).toFixed(1)}`;
+      const u = (t - LIQ_T.start) / LIQ_T.areaDur;
+      if (u >= 1.25) return false;
+      if (u <= 0) { c.p.setAttribute('d', `M${x0.toFixed(1)},${(bot + 2).toFixed(1)}Z`); body.setAttribute('d', ''); crest.setAttribute('d', ''); return; }
+      const fill = liqEaseIO(u), lev = bot - (bot - top) * fill;
+      const A = A0 * Math.min(1, fill * 4) * (u < 1 ? 1 - .55 * u : .45 * (1.25 - u) / .25);
+      let line = '';
+      for (let k = 0; k <= 48; k++) {
+        const x = x0 + (x1 - x0) * k / 48, r = k / 48;
+        line += `${k ? 'L' : 'M'}${x.toFixed(1)},${(lev + A * (Math.sin(r * 16 + t * 4.2) * .65 + Math.sin(r * 37 - t * 5.7) * .35)).toFixed(1)}`;
       }
-      c.p.setAttribute('d', d + `L${x1.toFixed(1)},${(bot + 2).toFixed(1)}Z`);
+      const poly = line + `L${x1.toFixed(1)},${(bot + 2).toFixed(1)}L${x0.toFixed(1)},${(bot + 2).toFixed(1)}Z`;
+      c.p.setAttribute('d', poly); body.setAttribute('d', poly); crest.setAttribute('d', line);
+      g.setAttribute('opacity', u < 1 ? '1' : ((1.25 - u) / .25).toFixed(3));
     },
-    end(){ area.removeAttribute('clip-path'); c.cp.remove(); },
+    end(){ area.removeAttribute('clip-path'); c.cp.remove(); shape.cp.remove(); g.remove(); },
   });
 }
 
@@ -205,9 +284,9 @@ function liqFlow(svg){
   liqRun(svg, {
     step(t){
       if (!svg.isConnected) return false;
-      const u = (t - LIQ_T.flowDelay) / LIQ_T.flowDur;
+      const u = (t - LIQ_T.start) / LIQ_T.flowDur;
       if (u >= 1) return false;
-      const front = -A0 * 1.4 + (W + A0 * 2.8) * liqEase(u), A = A0 * (1 - Math.max(0, u));
+      const front = -A0 * 1.4 + (W + A0 * 2.8) * liqEaseIO(u), A = A0 * (1 - Math.max(0, u));
       let d = `M-10,-10L${front.toFixed(1)},-10`;
       for (let k = 0; k <= 30; k++) {
         const y = H * k / 30, r = k / 30;
