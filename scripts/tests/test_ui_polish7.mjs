@@ -40,7 +40,7 @@ const plain = v => JSON.parse(JSON.stringify(v))
 // ── 차트 공부: 봉 단위·200선·'읽는 법' ──
 {
   const ctx = vm.createContext({ Math, Date, String, Array })
-  for (const c of ['CHS_FRAMES', 'CHS_MA_N', 'CHS_SR', 'CHS_SIG', 'CHS_GUIDE']) vm.runInContext(extractConst(chart, c), ctx)
+  for (const c of ['CHS_FRAMES', 'CHS_MA_N', 'CHS_SR', 'CHS_SIG', 'CHS_VP', 'CHS_GUIDE']) vm.runInContext(extractConst(chart, c), ctx)
   for (const f of ['chsMaList', 'chsPeriodKey', 'chsMergeBars', 'chsInProgress', 'chsCacheKey']) vm.runInContext(extractFunction(chart, f), ctx)
 
   assert.deepEqual(plain(ctx.CHS_MA_N), [20, 60, 120, 200], '이동평균은 20·60·120·200 봉')
@@ -94,7 +94,8 @@ const plain = v => JSON.parse(JSON.stringify(v))
   // 겹쳐 그리기 버튼은 제목 아래 한 줄(2026-12-03 사용자 결정 — 버튼 7개라 한 줄이면 종목 이름이 잘렸다)
   assert.match(chart, /<span class="chs-ranges-slot"><span class="owner-tabs chs-ranges"/)
   assert.match(ws, /\.chs-ranges-slot\{[^}]*min-width:180px/)
-  assert.match(chart, /<div class="chs-tools">\$\{frames\}\$\{logBtn\}\$\{ranges\}<\/div><\/div>\s*<div class="chs-show-row">\$\{priceHead\}<div class="chs-show-btns"><span>겹쳐 그리기<\/span>\$\{sel\}\$\{measBtn\}<\/div><\/div>/)
+  // '간단히 보기' 단추는 '로그' 옆(2026-12-15 — 보기를 바꾸는 단추, 겹쳐 그리기 줄에 두면 1280px 창에서 그 줄이 두 줄로 내려앉았다)
+  assert.match(chart, /<div class="chs-tools">\$\{frames\}\$\{logBtn\}\$\{simpleBtn\}\$\{ranges\}<\/div><\/div>\s*<div class="chs-show-row">\$\{priceHead\}<div class="chs-show-btns"><span>겹쳐 그리기<\/span>\$\{sel\}\$\{measBtn\}<\/div><\/div>/)
   assert.doesNotMatch(chart, /rangeKeys\.length>1 \?/)
   // 200선 색은 무채색 토큰(라이트·다크 둘 다)
   assert.match(style, /--ma-120:#7aa892;--ma-200:#8a948e;/)
