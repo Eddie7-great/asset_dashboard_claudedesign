@@ -86,6 +86,7 @@ async function openApp(browser, repo, width) {
     }
     if (u.pathname === '/api/dashboard' && u.searchParams.get('type') === 'benchmark') return r.fulfill({ json: benchFor(u.href) })
     if (u.pathname === '/api/price' && u.searchParams.get('type') === 'ohlcv' && FIX.ohlcvFor) return r.fulfill({ json: FIX.ohlcvFor(u.searchParams) }) // 차트 공부·상관표용 지어낸 봉
+    if (u.pathname === '/api/price' && u.searchParams.get('type') === 'chart_events' && FIX.chartEventsFor) return r.fulfill({ json: FIX.chartEventsFor(u.searchParams) }) // 차트 공부 실적 E·옵션 가격대(지어낸 값)
     if (u.pathname === '/api/price' && u.searchParams.get('type') === 'dividend') return r.fulfill({ json: divFor((u.searchParams.get('tickers') || '').split(',')) })
     if (u.pathname.startsWith('/api/')) return r.fulfill({ json: { success: false } }) // 못 받은 값 → 앱이 '—' 로 그린다
     const f = path.join(repo, decodeURIComponent(u.pathname === '/' ? 'index.html' : u.pathname))
@@ -405,6 +406,8 @@ async function scan(o) {
       errors.length = 0
       await p.evaluate(([t, v]) => { setTheme(t); switchView(v) }, [THEME_KEY[theme] || theme, view])
       await p.waitForTimeout(1000)
+      // 화면 상태(예: 차트 공부 '간단히 보기'·미국 종목 고르기)는 --inject 로 연 뒤 검사한다
+      for (const f of list(o.inject, '')) { await p.addScriptTag({ path: path.resolve(f) }); await p.waitForTimeout(800) }
       const found = (await p.evaluate(`(() => { ${textOverlaps.toString()}; return (${scanPage.toString()})() })()`)).concat(errors.map(e => ({ kind: '스크립트 오류', el: e })))
       const seen = new Set(), uniq = found.filter(f => { const k = f.kind + f.el; if (seen.has(k)) return false; seen.add(k); return true })
       total += uniq.length

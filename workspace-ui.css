@@ -3418,7 +3418,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-vp{opacity:.2}
 .chs-vp.is-below{fill:var(--up)}.chs-vp.is-above{fill:var(--dn)}.chs-vp.is-poc{fill:var(--acc);opacity:.5}
 .chs-vp-poc{stroke:var(--acc);stroke-dasharray:2 3;opacity:.7;stroke-width:1}
-.chs-vp-lab{fill:var(--acc);font-size:var(--fs-cap);font-weight:700}
+/* 매물대(2026-12-15) — 거래 70% 구간(VAL~VAH) 밖의 칸은 더 옅게, 상단·하단은 막대 자리에 짧은 선, 이름표는 봉 위에 바탕색 테두리로(봉에 가려지지 않게) */
+.chs-vp.is-out{opacity:.08}
+.chs-vp-va{stroke:var(--acc);stroke-width:1.2;opacity:.7}
+.chs-vp-lab{fill:var(--acc-tx);font-size:var(--fs-cap);font-weight:700;paint-order:stroke;stroke:var(--modal-bg);stroke-width:4px;stroke-linejoin:round}
 /* 구간 재기 — 마우스는 버튼 없이 끌면 바로(2026-12-14 Eddie), 버튼은 마우스가 없는 기기(끌기가 차트 밀기)에서만 */
 .chs-panel [data-chart-hit="chs"]{cursor:crosshair}
 .chs-panel.is-measuring [data-chart-hit="chs"]{touch-action:none}
@@ -3441,6 +3444,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .chs-show-btns{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
 .chs-legend .chs-legend-br{flex-basis:100%;height:0}
 .chs-show-btns>span{font-size:var(--fs-cap);color:var(--lab)}
+/* 간단히 보기(2026-12-15) — 50선은 추세추종 차트의 50선과 같은 색 */
+.chs-sw.ma50{background:var(--ma-20)}.chs-svg .chs-ma.ma50{stroke:var(--ma-20)}
 /* 설명 상자(2026-12-07 Eddie '카드보다 크고 색이 튄다', 12-08 '마우스 올리면 사이드바·배경에 큰 사각 판이 드러난다') — 뒤 흐림(backdrop-filter)은 쓰지 않는다: 설명 상자는 마우스를 올릴 때마다 생겼다 사라지는데, 크롬은 흐림 층이 새로 생기면 화면 전체의 다른 유리판 흐림까지 다시 그려 판처럼 보이게 한다. 색 토큰(--tipbg)을 불투명 바탕(--bg2) 위에 깐다 — 흐림을 뺀 뒤 92% 바탕으로는 뒤 카드의 큰 숫자·제목이 설명 글자 사이로 비쳐 겹쳐 읽혔다(2026-12-08 소연 '텍스트 박스가 글자를 가린다'). */
 .cb-chart-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14)}
 .pro-xh-tip{background:linear-gradient(var(--tipbg),var(--tipbg)),var(--bg2);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:7px 10px}

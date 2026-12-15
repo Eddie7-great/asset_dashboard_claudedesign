@@ -72,3 +72,14 @@ export const ohlcvFor = (q) => {
   return { success: true, symbol: tkr, currency: kr ? 'KRW' : 'USD', bars }
 }
 
+// 실적 발표일·옵션 가격대(2026-12-15) — 차트 공부 '실적·옵션'이 그려지게. 미국 종목만, 값은 보유 현재가에서 지어낸 비율(진짜 미결제약정이 아니다).
+export const chartEventsFor = (q) => {
+  const tkr = String(q.get('tkr') || '').toUpperCase(), px = LAST_PX[tkr]
+  if (!px || /^[0-9]/.test(tkr)) return { success: false, error: 'us_stock_only' }
+  const strike = v => Math.round(v / 5) * 5
+  return {
+    success: true, source: 'Nasdaq.com', asOf: '2026-12-01',
+    options: { expiry: '2026-12-18', spot: px, callWall: strike(px * 1.08), putWall: strike(px * 0.9), maxPain: strike(px * 0.97), callOI: 412000, putOI: 338000, putCallRatio: 0.82 },
+    earnings: [['2026-01-29', 2.4, 2.35], ['2026-04-30', 1.65, 1.62], ['2026-07-30', 1.57, 1.6], ['2026-10-29', 1.85, 1.77]].map(([date, eps, est]) => ({ date, eps, est })),
+  }
+}

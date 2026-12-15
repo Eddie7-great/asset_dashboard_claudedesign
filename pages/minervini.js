@@ -591,7 +591,11 @@ async function trdSearch(q){
     const ep = _trdEarn[tkr] && (!kr || _trdFund[tkr]!==undefined) ? null : kr ? trdLoadKrEarn().then(m=>{ const x = m && m[tkr]; _trdEarn[tkr] = x && x.E || null; _trdFund[tkr] = x && x.F && x.F.success!==false ? x.F : null; })
       : trdFetchEarnings(tkr).then(e=>{ _trdEarn[tkr] = e; }).catch(()=>{ _trdEarn[tkr] = null; });
     const fp = kr || _trdFund[tkr] ? null : trdFetchJson('/api/price?type=fundamentals&tkr=' + encodeURIComponent(tkr)).then(f=>{ _trdFund[tkr] = f; }).catch(()=>{ _trdFund[tkr] = null; });
-    if (!_chsCache[tkr]) _chsCache[tkr] = await chsFetchBars(tkr, 'D');
+    // 받은 지 한 시간이 지난 일봉은 다시 받는다(차트 공부와 같은 chsStale — 2026-12-15). 다시 받다 못 받으면 옛 일봉으로 그린다.
+    if (!_chsCache[tkr] || chsStale(_chsCache[tkr])){
+      const old = _chsCache[tkr];
+      try { _chsCache[tkr] = await chsFetchBars(tkr, 'D'); } catch(e){ if (!old) throw e; old.triedAt = Date.now(); }
+    }
     if (ep) await ep;
     if (fp) await fp;
     if (String(_chsCache[tkr].cur||'').toUpperCase()!==(kr?'KRW':'USD')) throw new Error(kr ? '국내 주식(원화 종목)이 아닙니다' : '미국 주식(달러 종목)만 볼 수 있습니다');
