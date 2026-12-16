@@ -593,7 +593,10 @@ assert.deepEqual(L({ spx: { close: 90, ma200: 100, ma200ago: 101 } }), ['r'])
 assert.deepEqual(L({ sahm: { now: 0.5 } }), ['r']); assert.deepEqual(L({ sahm: { now: 0.3 } }), ['g'])
 assert.deepEqual(L({ vix: { now: 31 } }), ['r']); assert.deepEqual(L({ vix: { now: 22 } }), ['y']); assert.deepEqual(L({ vix: { now: 15 } }), ['g'])
 assert.match(ctx.macSrcHtml({ ...P.series.WALCL }), /직전 대비 [+-]\d+\.\d{2}%</, '연준 자산은 % 로만')
-assert.doesNotMatch(ctx.macSrcHtml({ ...P.series.SAHMREALTIME, date: '2026-10-01' }), /오래됨/, '월간 지표는 75일까지 오래됨 아님')
+// 날짜를 고정하면 그 날짜에서 75일이 지난 날부터 이 검사가 저절로 깨진다(2026-12-16 배치 실패) — 오늘 기준 며칠 전으로 만든다
+const daysAgo = n => { const d = new Date(Date.now() - n * 86400000); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}` }
+assert.doesNotMatch(ctx.macSrcHtml({ ...P.series.SAHMREALTIME, date: daysAgo(60) }), /오래됨/, '월간 지표는 75일까지 오래됨 아님')
+assert.match(ctx.macSrcHtml({ ...P.series.SAHMREALTIME, date: daysAgo(80) }), /오래됨/, '월간 지표도 75일을 넘기면 오래됨')
 const html = ctx.macSrcHtml(P.series.DTWEXBGS)
 assert.match(html, /FRED · DTWEXBGS/); assert.match(html, /\d{4}\.\d{2}\.\d{2} 자료/); assert.match(html, /직전 대비/)
 assert.match(ctx.macSrcHtml({ ...P.series.DGS10, date: '2020-01-02' }), /오래됨/)
