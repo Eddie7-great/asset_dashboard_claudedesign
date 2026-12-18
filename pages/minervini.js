@@ -236,8 +236,13 @@ function mnvAnalyze(data, row){
 
 // ── 그리기 ──
 function mnvChartSvg(view){
-  const {bars, off, cur, A} = view, n = bars.length, W = 1100, padL = 10;
+  const {bars, off, cur, A} = view, n = bars.length, padL = 10;
   const pre = view.pre || 'chs', noRs = !!view.noRs;
+  // 좌표 폭 = 그린 폭(2026-12-18, 차트 공부 chsChartSvg 와 같은 방식) — 넣은 뒤 cbChartFit 이 재서 다시 그린다. 마우스·구간 재기는 view.W.
+  const FIT = typeof window !== 'undefined' ? (window._cbSvgFit = window._cbSvgFit || {}) : {};
+  const fitKey = 'mnv-' + pre, W = Math.round(view.fitW || (FIT[fitKey] && FIT[fitKey].W) || 1100);
+  view.W = W;
+  FIT[fitKey] = {W, redraw: w => { view.fitW = w; return mnvChartSvg(view); }};
   const P = {price:{y:14,h:330}, vol:{y:378,h:70}, rs:noRs ? {y:448,h:0} : {y:482,h:90}};
   const sl = arr => arr ? arr.slice(off) : [];
   const vcp = A.vcp, risk = view.risk;
@@ -301,7 +306,7 @@ function mnvChartSvg(view){
     return `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${P.price.y}" y2="${P.rs.y+P.rs.h}" class="chs-vgrid"/><text x="${X(i).toFixed(1)}" y="${H-8}" class="chs-ax" text-anchor="middle">${chsTickLabel(chsDate(b.t),'D')}</text>`;
   }).join('');
   const panelLab = (y, t) => `<text x="${padL+4}" y="${y-8}" class="chs-plab">${t}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" class="chs-svg" role="img" aria-label="일봉 차트 — 가격·50·150·200일선·VCP·거래량·RS선">
+  return `<svg viewBox="0 0 ${W} ${H}" class="chs-svg" data-fit="${fitKey}" role="img" aria-label="일봉 차트 — 가격·50·150·200일선·VCP·거래량·RS선">
     ${xTicks}${grid(pTicks, Yp, pFmt)}
     ${ctBoxes}${avgLine}${candles}${maLines}${pivotLine}${stopLine}
     ${panelLab(P.vol.y,'거래량 · 선은 50일 평균')}${vol}${vAvg}
@@ -762,6 +767,7 @@ function cbRenderTrend(){
       <ol class="mnv-checks">${A.tpl.checks.map(x=>`<li class="${x.pass===true?'is-ok':x.pass===false?'is-no':'is-na'}">${mnvCheckIcon(x.pass)}<span data-tip="${cbEsc(x.tip)}">${x.label}</span><em class="cb-num">${x.value}</em></li>`).join('')}</ol>
     </details>`;
   // 차트를 누른 채 끌면 구간 등락률(차트 공부와 같은 도구, 2026-12-14 Eddie '1~5번까지 하자') — 다시 그려도 같은 종목·기간이면 상자를 다시 놓는다
+  if (typeof cbChartFit==='function') cbChartFit(el);   // 그림을 칸 실제 폭으로(차트 공부와 같은 방식)
   chsMeasureBind(); chsMeasureDraw('trd');
 }
 

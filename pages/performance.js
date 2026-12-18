@@ -143,8 +143,17 @@ function cbPerfPp(v){ return v==null||!Number.isFinite(v)?'—':(v>0?'+':v<0?'�
 function cbPerfKeyLab(key){ return key.length===7?`${Number(key.slice(5))}월`:cbProMd(key); }
 function cbPerfKeyLong(key){ return key.length===7?`${key.slice(0,4)}년 ${Number(key.slice(5))}월 말`:cbProWhen(key); }
 // 누적 수익률 그래프(실제 기록) — 위: 가구(또는 고른 사람) 굵은 강조색 선 + S&P 점선 + KOSPI 파선, 끝 이름표. 아래: 고점 대비 낙폭(물에 잠긴 깊이).
-function cbPerfRealSvg(real, color, who){
-  const pts=real.pts, n=pts.length, W=1160, H1=226, H2=78, pt=12, pl=54, pr=104, gapY=30, H=H1+H2+gapY;
+// 그림 폭은 칸의 실제 폭(2026-12-18 휴대폰 점검) — 1160 좌표를 휴대폰 334px 칸에 줄이면 눈금 글자가 3.5px, 1024px 창에서도 7.8px 였다.
+// 처음엔 휴대폰 = 창 폭 − 40, PC = 1160 으로 그리고, 넣은 뒤 cbChartFit 이 칸 폭을 재서 다르면 그 폭으로 다시 그린다(redraw).
+// PC 높이는 예전 비율(× 폭/1160)이라 카드 높이가 그대로고, 휴대폰은 높이를 정해 둔다(홈 추이 cbDashTrendSvg 와 같은 방식).
+function cbPerfChartBox(fitW){
+  const narrow=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width:768px)').matches;
+  const W=fitW>0?Math.round(fitW):narrow?Math.max(300,Math.min(728,(Number(window.innerWidth)||390)-40)):1160;
+  return {W, narrow, k:narrow?1:W/1160};
+}
+function cbPerfRealSvg(real, color, who, fitW){
+  const bx=cbPerfChartBox(fitW), W=bx.W, k=bx.k;
+  const pts=real.pts, n=pts.length, H1=bx.narrow?170:Math.round(226*k), H2=bx.narrow?56:Math.round(78*k), pt=12, pl=54, pr=bx.narrow?96:104, gapY=bx.narrow?24:Math.round(30*k), H=H1+H2+gapY;
   const X=i=>pl+(n>1?i/(n-1):0)*(W-pl-pr);
   const vals=pts.flatMap(p=>[p.c,p.b['S&P 500'],p.b.KOSPI]).filter(v=>v!=null&&Number.isFinite(v));
   const hi=Math.max(0.02,...vals), lo=Math.min(-0.02,...vals), stepRaw=(hi-lo)/4;
@@ -158,8 +167,8 @@ function cbPerfRealSvg(real, color, who){
   const endLab=(k,txt,st)=>ends[k]==null?'':`<text x="${X(n-1)+8}" y="${ys[k].toFixed(1)}" class="pro-ax"${st?` style="${st}"`:''}>${txt} ${cbPerfPct(ends[k])}</text>`;
   const ddMin=Math.min(-0.05,Math.floor(Math.min(...pts.map(p=>p.dd||0))*20)/20), y0=H1+gapY, Yd=v=>y0+(-v)/(-ddMin)*(H2-6);
   let dda=`M${X(0).toFixed(1)},${y0}`; pts.forEach((p,i)=>{ dda+=`L${X(i).toFixed(1)},${Yd(p.dd||0).toFixed(1)}`; }); dda+=`L${X(n-1).toFixed(1)},${y0}Z`;
-  const xt=cbPerfTickIdx(n,7).map(i=>`<text x="${X(i).toFixed(1)}" y="${H1+14}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" class="pro-ax">${cbPerfKeyLab(pts[i].key)}</text>`).join('');
-  window._cbProCharts.perf={W,H,x1:pl,x2:W-pr,y1:pt,y2:H,color,
+  const xt=cbPerfTickIdx(n,bx.narrow?4:7).map(i=>`<text x="${X(i).toFixed(1)}" y="${H1+14}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" class="pro-ax">${cbPerfKeyLab(pts[i].key)}</text>`).join('');
+  window._cbProCharts.perf={W,H,x1:pl,x2:W-pr,y1:pt,y2:H,color,redraw:w=>cbPerfRealSvg(real,color,who,w),
     sig:[who,real.mode,n,pts[0].key,last.key].join('|'),
     // 구간 보기(2026-12-14 Eddie '1~5번까지 하자') — 그 구간만의 수익률, 같은 구간 S&P 500·KOSPI 와의 차이, 구간 안 가장 깊은 낙폭
     range:(a,b)=>{ const r=cbPerfRangeStats(pts,a,b), gap=(lab,v)=>`<span>${lab} 대비<b class="cb-num" style="${cbGainStyle(v,v==null)}">${cbPerfPp(v)}</b></span>`;
@@ -268,8 +277,9 @@ function cbPerfIga(w){
   return c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28?'이':'가';
 }
 function cbPerfMoneyAx(v, step){ return Math.abs(v)>=1e8?`${(v/1e8).toFixed(step<1e7?2:1).replace(/\.?0+$/,'')}억`:`${Math.round(v/1e4).toLocaleString('ko-KR')}만`; }
-function cbPerfMoneySvg(s, who){
-  const pts=s.pts, n=pts.length, W=1160, H=250, pt=12, pb=26, pl=66, pr=92;
+function cbPerfMoneySvg(s, who, fitW){
+  const bx=cbPerfChartBox(fitW), W=bx.W;
+  const pts=s.pts, n=pts.length, H=bx.narrow?210:Math.round(250*bx.k), pt=12, pb=26, pl=66, pr=bx.narrow?72:92;
   const X=i=>pl+(n>1?i/(n-1):0)*(W-pl-pr);
   const vals=pts.flatMap(p=>[p.me,p.inv,p.sp,p.ks]).filter(v=>v!=null&&Number.isFinite(v));
   const hiV=Math.max(...vals), loV=Math.min(...vals), raw=(hiV-loV)/5;
@@ -284,9 +294,9 @@ function cbPerfMoneySvg(s, who){
   const last=pts[n-1], ends=[last.me,last.sp,last.ks,last.inv], idx=ends.map((v,k)=>v==null?-1:k).filter(k=>k>=0), ys=[];
   cbSpreadLabels(idx.map(k=>Y(ends[k])+4),15,pt+8,H-pb).forEach((y,j)=>{ ys[idx[j]]=y; });
   const lab=(k,txt,st)=>ends[k]==null?'':`<text x="${X(n-1)+8}" y="${ys[k].toFixed(1)}" class="pro-ax"${st?` style="${st}"`:''}>${txt}</text>`;
-  const xt=cbPerfTickIdx(n,7).map(i=>`<text x="${X(i).toFixed(1)}" y="${H-8}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" class="pro-ax">${cbPerfKeyLab(pts[i].key)}</text>`).join('');
+  const xt=cbPerfTickIdx(n,bx.narrow?4:7).map(i=>`<text x="${X(i).toFixed(1)}" y="${H-8}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}" class="pro-ax">${cbPerfKeyLab(pts[i].key)}</text>`).join('');
   const gainOf=(p,q,k,f)=>p[k]==null||q[k]==null?null:q[k]-p[k]-f;
-  window._cbProCharts.perfmoney={W,H,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',
+  window._cbProCharts.perfmoney={W,H,x1:pl,x2:W-pr,y1:pt,y2:H-pb,color:'var(--acc)',redraw:w=>cbPerfMoneySvg(s,who,w),
     sig:[who,s.mode,n,pts[0].key,last.key,'money'].join('|'),
     // 구간 보기 — 그 구간에 번 돈(값 변화 − 넣은 돈), 같은 돈을 지수에 넣었다면 번 돈
     range:(a,b)=>{ const p=pts[a], q=pts[b], f=pts.slice(a+1,b+1).reduce((t,x)=>t+x.flow,0), me=gainOf(p,q,'me',f);
@@ -347,10 +357,14 @@ function cbPerfHeat(v){ if(v==null) return ''; const a=Math.min(1,Math.abs(v)/0.
 function cbPerfMonthTableHtml(rows){
   if(!rows) return `<p class="pro-empty">월말 기록이 두 달 이상 쌓이면 달마다 보여 드립니다.</p>`;
   const td=(v,live)=>`<td class="pro-heat-c${live?' is-live':''}" style="${cbPerfHeat(v)}">${v==null?'':cbPerfPct(v)}</td>`;
-  return `<div class="pro-heat-wrap"><table class="pro-t pro-heat"><thead><tr><th>연도</th>${Array.from({length:12},(_,m)=>`<th>${m+1}월</th>`).join('')}<th class="pro-heat-y">연간</th></tr></thead><tbody>`
+  // 휴대폰은 연도 칸을 옆으로 미는 칸 밖 따로 표(.pro-heat-lab)로 — 표를 최근 달까지 밀어 둬도 이름이 남는다(2026-12-18).
+  // 붙박이 칸(sticky)은 바탕을 칠해야 해서 유리 카드와 색이 달라 보였다. PC 는 이 표를 숨기고 원래 표의 첫 칸을 쓴다.
+  const lab=`<table class="pro-t pro-heat pro-heat-lab"><thead><tr><th>연도</th></tr></thead><tbody>`
+    +rows.map(r=>`<tr><td>${r.y}</td></tr><tr class="is-bench"><td>S&amp;P 500</td></tr>`).join('')+`</tbody></table>`;
+  return `<div class="pro-heat-wrap">${lab}<div class="pro-heat-scroll"><table class="pro-t pro-heat"><thead><tr><th>연도</th>${Array.from({length:12},(_,m)=>`<th>${m+1}월</th>`).join('')}<th class="pro-heat-y">연간</th></tr></thead><tbody>`
     +rows.map(r=>`<tr><td>${r.y}</td>${r.cells.map(c=>td(c&&c.r,c&&c.live)).join('')}<td class="pro-heat-c pro-heat-y" style="${cbPerfHeat(r.ytd)}">${r.ytd==null?'':cbPerfPct(r.ytd)}</td></tr>`
       +`<tr class="is-bench"><td>S&amp;P 500</td>${r.bench.map(v=>`<td>${v==null?'':cbPerfPct(v)}</td>`).join('')}<td class="pro-heat-y">${r.bytd==null?'':cbPerfPct(r.bytd)}</td></tr>`).join('')
-    +`</tbody></table></div>`;
+    +`</tbody></table></div></div>`;
 }
 // 손익 기여 — 자산군마다 '매입 이후 평가손익 ÷ 전체 매입금액'. 합 = 홈·보유 목록의 평가손익 %(현금·취득가 미상 제외, 같은 분모).
 function cbPerfAttribution(rows){
@@ -371,6 +385,20 @@ function cbPerfAttributionHtml(a){
     +`<p class="pro-note">자산군 평가손익 ÷ 전체 매입금액 ${shortWon(a.cost)} · 합계 = 홈의 평가손익 %</p>`;
 }
 function cbPerfMode(m){ _cbPerfMode=m==='hold'?'hold':m==='money'?'money':'real'; cbRenderPerf(); cbRestoreFilterFocus('cb-perf2','data-perf-mode',_cbPerfMode); }
+// '지금 보유 가정' 그래프 — 좌표 폭 = 그린 폭(2026-12-18: 1100 좌표가 1280px 창 976px 칸에서 줄어 눈금 10.6px, 1024px 창 8.2px, 휴대폰 최소 폭 1040 에서 11.3px).
+// 처음엔 1100 으로 그리고 넣은 뒤 cbChartFit 이 재서 다시 그린다. 높이는 1100 보다 넓으면 예전 비율(220 × 폭/1100), 좁으면 220 그대로.
+// 그림 밖 마우스 칸·날짜 줄의 왼쪽·오른쪽 여백(%)은 좌표 폭에 따라 달라 after 가 고친다.
+function cbPerfHoldPadPct(w){ return {l:(CB_PERF_PAD.l/w*100).toFixed(2), r:(CB_PERF_PAD.r/w*100).toFixed(2)}; }
+function cbPerfHoldSvg(seriesArr, w){
+  const W=Math.round(w), svg=cbMultiLineSvg(seriesArr, W, Math.max(220,Math.round(220*W/1100)));
+  if(typeof window!=='undefined') (window._cbSvgFit=window._cbSvgFit||{}).perfhold={W, redraw:x=>cbPerfHoldSvg(seriesArr,x), after:(el,x)=>{
+    const plot=el.closest&&el.closest('.cb-perf-plot'); if(!plot) return;
+    const p=cbPerfHoldPadPct(Math.round(x)), hits=plot.querySelector('.cb-perf-hits'), xa=plot.querySelector('.cb-perf-xaxis');
+    if(hits){ hits.style.left=p.l+'%'; hits.style.right=p.r+'%'; }
+    if(xa){ xa.style.marginLeft=p.l+'%'; xa.style.marginRight=p.r+'%'; }
+  }};
+  return svg.startsWith('<svg ')?svg.replace('<svg ','<svg data-fit="perfhold" '):svg;
+}
 function cbRenderPerf(){
   const el = document.getElementById('cb-perf2'); if(!el) return;
   const fmtR = v => v==null ? '—' : (v>=0?'+':'')+Number(v).toFixed(1)+'%';
@@ -426,7 +454,7 @@ function cbRenderPerf(){
   const perfBarMax = Math.max(1, ...rows.map(r=>Math.abs(r.vals[tfIdx]||0)));
   const labels = sel.labels||[];
   const N = labels.length;
-  const padLpct = (CB_PERF_PAD.l/1100*100).toFixed(2), padRpct = (CB_PERF_PAD.r/1100*100).toFixed(2);
+  const {l:padLpct, r:padRpct} = cbPerfHoldPadPct(1100);   // 그림을 그린 폭으로 다시 그리면 cbPerfHoldSvg 의 after 가 고친다
 
   // 프로 틀(2026-12-06): 머리줄 소유주 버튼 하나가 화면 전체를 거른다 — 실제 기록·계단·손익 기여는 그 사람 몫, '지금 보유 가정' 그래프는 그 사람 선을 진하게.
   const ownerF=_cbTwrOwner==='전체'?null:_cbTwrOwner, todayKey=finLocalDateKey(new Date());
@@ -476,11 +504,12 @@ function cbRenderPerf(){
         ${entities.map(p=>`<span class="cb-perf-legend-item" role="button" tabindex="0" onclick="cbPerfSelToggle('${cbEsc(p.key)}')"${selKey&&selKey!==p.key?' style="opacity:.4"':''}>${swatch(p,13)}${cbEsc(p.label)}</span>`).join('')}
         <span class="cb-perf-legend-hint">이름을 누르면 그 선만 진하게 · 그래프를 <span class="cb-hint-mouse">가리키면</span><span class="cb-hint-touch">누르면</span> 그날 수익률</span>
       </div>
-      <!-- 휴대폰은 줄이는 대신 옆으로 밀어 본다(.cb-chart-scroll + .cb-perf-plot 최소 폭) — 1100 좌표계를 390px 에 줄이면 눈금·이름표가 4px 가 된다 -->
+      <!-- 휴대폰은 줄이는 대신 옆으로 밀어 본다(.cb-chart-scroll + .cb-perf-plot 최소 폭 1040) — 1100 좌표계를 390px 에 줄이면 눈금·이름표가 4px 가 된다.
+           그림은 넣은 뒤 그린 폭으로 다시 그린다(cbPerfHoldSvg) -->
       ${cbRangeBtn('perfhold')}
       <div class="cb-chart-scroll"><div class="cb-perf-plot">
       <div style="position:relative" onmouseleave="cbPerfHide()">
-        ${cbMultiLineSvg(seriesArr, 1100, 220)}
+        ${cbPerfHoldSvg(seriesArr, 1100)}
         <div class="cb-perf-hits${cbRangeCls('perfhold')}" data-range="perfhold" style="position:absolute;top:0;bottom:0;left:${padLpct}%;right:${padRpct}%">
           <div id="cb-perf-guide" style="position:absolute;top:0;bottom:0;width:0;border-left:1px dashed var(--acc);display:none;pointer-events:none"></div>
           ${N>0 ? labels.map((_,i)=>{
@@ -544,6 +573,8 @@ function cbRenderPerf(){
   cbSetHead(`실제 기록 · 넣은 돈을 뺀 시간가중 · <span data-tip="S&P 500(^GSPC)·KOSPI(^KS11) 실지수와 견줍니다. 전일 확정 종가 기준입니다.">전일 종가 기준</span>`, cbOwnerBtns(_cbTwrOwner,'cbTwrOwner'));
   el.classList.add('pro','pro-perf');
   el.innerHTML = kpis+main+months+attr+flow+cbMonthStepsHtml()+cbFxEffectCardHtml()+(typeof finInvestTrendCard==='function'?finInvestTrendCard():'');
+  if(typeof cbChartFit==='function') cbChartFit(el);
+  if(typeof finNwChartFit==='function') finNwChartFit(el);
   cbScrollChartsToLatest(el);
 }
 // ── 환율 효과(2026-11-25 시안) — 외화 주식의 원화 손익 = 평가손익(보유 목록과 같은 값) + 환율 효과 ──
@@ -595,8 +626,15 @@ function cbFxEffectCardHtml(){
 // 휴대폰은 그래프를 옆으로 밀어 본다 — 처음에는 가장 궁금한 최신 구간(오른쪽 끝, 선 끝 이름표)을 보여 준다.
 // 넓은 화면은 넘치지 않으므로(scrollWidth == clientWidth) 아무 일도 하지 않는다.
 function cbScrollChartsToLatest(root){
-  (root||document).querySelectorAll('.cb-chart-scroll').forEach(box=>{
+  // 휴대폰은 월별 수익률 표도 최근 달이 보이게(2026-12-18 — 1월부터 그리면 기록이 있는 7월 뒤가 화면 밖이었다). 연도 칸은 밀리지 않는 따로 표다.
+  const phone=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width:768px)').matches;
+  (root||document).querySelectorAll(phone?'.cb-chart-scroll,.pro-heat-scroll':'.cb-chart-scroll').forEach(box=>{
     if (box.scrollWidth > box.clientWidth + 1) box.scrollLeft = box.scrollWidth;
+  });
+  // 월별 표 왼쪽 끝에 반쯤 걸린 달은 옅게 사라지게(밀어 둔 표라는 표시) — 처음 달까지 밀면 끈다(사이드바 메뉴 fade 와 같은 방식)
+  if (phone) (root||document).querySelectorAll('.pro-heat-scroll').forEach(box=>{
+    const sync=()=>box.classList.toggle('is-cut', box.scrollLeft>1);
+    sync(); box.addEventListener('scroll', sync, {passive:true});
   });
 }
 function cbPerfTf(t){ _cbPerfTf = t; cbRenderPerf(); cbRestoreFilterFocus('cb-perf2','data-perf-tf',t); }
@@ -687,6 +725,41 @@ function cbMonthSteps(ownerF, todayKey){
   if(!d) return {ym, prevYm, none:true};
   return {ym, prevYm, start:d.prevTotal, flow:d.flow, market:d.market, end:d.curTotal};
 }
+// 계단 그림 — 칸의 실제 폭(fitW)으로 그린다(2026-12-18): 예전 440 좌표를 1280px 창의 292px 칸에 줄이면 글자가 8px,
+// 1024px 창의 755px 칸에 늘리면 21px 였다. 처음엔 440 으로 그리고 넣은 뒤 cbChartFit 이 칸 폭을 재서 다시 그린다.
+// 막대 폭은 폭 비율(48~96px), 높이는 폭이 440 보다 좁으면 비율대로 줄인다(170 아래로는 안 줄임). 이름표가 막대 칸보다 길면 두 줄로,
+// 값 글자가 옆 막대 값과 겹치면 움직임 막대(넣은 돈·값 변동)의 값을 막대 아래로 내린다(글자 폭은 글자 수로 넉넉히 어림 — 굵은 숫자 0.68em·한글 1em).
+function cbMonthStepsSvg(st, m0, fitW){
+  const W=fitW>0?Math.round(fitW):440, H=W>=440?230:Math.max(170,Math.round(230*W/440));
+  const steps=[{k:'base',lab:`${m0}월 말 투자자산`,v:st.start},{k:'in',lab:st.flow>=0?'넣은 돈':'뺀 돈',v:st.flow},{k:'mk',lab:st.market>=0?'값이 오른 몫':'값이 내린 몫',v:st.market},{k:'base',lab:'오늘',v:st.end}];
+  let run=0; const bars=steps.map(x=>{ if(x.k==='base'){ run=x.v; return {...x,a:0,b:x.v}; } const a=run; run+=x.v; return {...x,a,b:run}; });
+  const tw=(t,px)=>[...String(t)].reduce((a,c)=>a+(/[가-힣]/.test(c)?1:/[0-9₩$+−-]/.test(c)?0.68:0.32)*px,0);
+  const bw=Math.round(Math.max(48,Math.min(96,74*W/440))), gap=(W-40-bw*bars.length)/(bars.length-1), slot=bw+gap;
+  // 이름표 — 막대 칸(slot)보다 길면 두 줄. 긴 줄이 가장 짧아지는 띄어쓰기에서 나눈다('11월 말 / 투자자산'·'값이 / 오른 몫')
+  const labLines=bars.map(b=>{ const t=b.lab; if(tw(t,12)<=slot-6||t.indexOf(' ')<0) return [t];
+    let best=null; [...t].forEach((c,i)=>{ if(c!==' ') return; const L=[t.slice(0,i),t.slice(i+1)], m=Math.max(tw(L[0],12),tw(L[1],12)); if(!best||m<best.m) best={L,m}; });
+    return best.L; });
+  const two=labLines.some(l=>l.length>1), top=30, bot=H-(two?42:28);
+  const vals=bars.flatMap(b=>b.k==='base'?[b.b]:[b.a,b.b]), hi=Math.max(...vals), lo0=Math.min(...vals), span=Math.max(hi-lo0, Math.abs(hi)*0.02, 1);
+  const lo=Math.max(0, lo0-span*0.9);   // 막대 바닥은 0원이 아니다 — 변화가 보이게 아래를 잘랐다(그렇게 적는다)
+  const Y=v=>top+(hi+span*0.08-v)/(hi+span*0.08-lo)*(bot-top), X=k=>20+k*slot;
+  const cls=b=>b.k==='base'?'is-base':b.k==='in'?(b.v>=0?'is-in':'is-out'):(b.v>=0?'is-up':'is-dn');
+  const lab=b=>b.k==='base'?cbDisp(b.v):`${b.v>=0?'+':'−'}${shortWon(Math.abs(b.v))}`;
+  // 값 글자 자리 — 막대 위(가운데, 칸 양끝 안으로). 움직임 막대 값이 옆 막대 값과 같은 높이에서 겹치면 막대 아래로.
+  const tag=bars.map((b,k)=>{ const t=lab(b), w=tw(t,13), cx=X(k)+bw/2, x=Math.max(w/2+2,Math.min(W-w/2-2,cx)); return {t,w,x,y:Y(Math.max(b.a,b.b))-8}; });
+  const hit=(p,q)=>Math.abs(p.y-q.y)<15&&Math.abs(p.x-q.x)<(p.w+q.w)/2+8;
+  bars.forEach((b,k)=>{ if(b.k==='base') return; if((k>0&&hit(tag[k],tag[k-1]))||(k<bars.length-1&&hit(tag[k],tag[k+1]))) tag[k].y=Y(Math.min(b.a,b.b))+16; });
+  const g=bars.map((b,k)=>{
+    const y1=Y(Math.max(b.a,b.b)), y2=b.k==='base'?bot:Y(Math.min(b.a,b.b)), x=X(k), cx=(x+bw/2).toFixed(1);
+    const link=k<bars.length-1?`<line x1="${(x+bw).toFixed(1)}" x2="${(x+bw+gap).toFixed(1)}" y1="${Y(b.b).toFixed(1)}" y2="${Y(b.b).toFixed(1)}" class="cb-step-link"/>`:'';
+    const ll=labLines[k], ly=H-6-(ll.length-1)*14;
+    return `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw}" height="${Math.max(2,y2-y1).toFixed(1)}" rx="4" class="cb-step-bar ${cls(b)}"><title>${b.lab} ${lab(b)}</title></rect>`
+      +`<text x="${tag[k].x.toFixed(1)}" y="${tag[k].y.toFixed(1)}" text-anchor="middle" class="cb-step-val">${tag[k].t}</text>`
+      +`<text x="${cx}" y="${ly}" text-anchor="middle" class="cb-step-lab">${ll.map((t,j)=>`<tspan x="${cx}"${j?' dy="14"':''}>${t}</tspan>`).join('')}</text>`+link;
+  }).join('');
+  if(typeof window!=='undefined') (window._cbSvgFit=window._cbSvgFit||{}).steps={W, redraw:w=>cbMonthStepsSvg(st,m0,w)};
+  return `<svg viewBox="0 0 ${W} ${H}" class="cb-step-svg" data-fit="steps" role="img" aria-label="${m0}월 말 ${cbDisp(st.start)}에서 넣은 돈 ${lab(bars[1])}, 값 변동 ${lab(bars[2])}로 오늘 ${cbDisp(st.end)}">${g}</svg>`;
+}
 function cbMonthStepsHtml(){
   const ownerF=_cbTwrOwner==='전체'?null:_cbTwrOwner, todayKey=finLocalDateKey(new Date());
   const st=cbMonthSteps(ownerF,todayKey);
@@ -694,25 +767,10 @@ function cbMonthStepsHtml(){
   const m0=Number(st.prevYm.slice(5)), m1=Number(st.ym.slice(5)), who=ownerF?cbEsc(ownerF):'가구 전체';
   const head=cbProHead(`${m1}월 계단`,`${m1}월 1일 ~ 오늘 · ${who}`,'지난달 말 투자자산 → 넣은 돈 → 값 변동 → 오늘. 왼쪽 막대의 이번 달을 계단으로 펼친 것입니다.');
   if(st.none) return `<section class="cb-panel pro-p pro-c4 cb-step-card" data-k="steps">${head}<p class="pro-empty">${m0}월 말 종목 기록이 있어야 나눌 수 있습니다 — 매일 자동 기록이 월말 보관을 남깁니다.</p></section>`;
-  const steps=[{k:'base',lab:`${m0}월 말 투자자산`,v:st.start},{k:'in',lab:st.flow>=0?'넣은 돈':'뺀 돈',v:st.flow},{k:'mk',lab:st.market>=0?'값이 오른 몫':'값이 내린 몫',v:st.market},{k:'base',lab:'오늘',v:st.end}];
-  let run=0; const bars=steps.map(x=>{ if(x.k==='base'){ run=x.v; return {...x,a:0,b:x.v}; } const a=run; run+=x.v; return {...x,a,b:run}; });
-  const vals=bars.flatMap(b=>b.k==='base'?[b.b]:[b.a,b.b]), hi=Math.max(...vals), lo0=Math.min(...vals), span=Math.max(hi-lo0, Math.abs(hi)*0.02, 1);
-  const lo=Math.max(0, lo0-span*0.9);   // 막대 바닥은 0원이 아니다 — 변화가 보이게 아래를 잘랐다(그렇게 적는다)
-  const W=440, H=230, top=30, bot=H-28, bw=74, gap=(W-40-bw*bars.length)/(bars.length-1);
-  const Y=v=>top+(hi+span*0.08-v)/(hi+span*0.08-lo)*(bot-top), X=k=>20+k*(bw+gap);
-  const cls=b=>b.k==='base'?'is-base':b.k==='in'?(b.v>=0?'is-in':'is-out'):(b.v>=0?'is-up':'is-dn');
-  const lab=b=>b.k==='base'?cbDisp(b.v):`${b.v>=0?'+':'−'}${shortWon(Math.abs(b.v))}`;
-  const g=bars.map((b,k)=>{
-    const y1=Y(Math.max(b.a,b.b)), y2=b.k==='base'?bot:Y(Math.min(b.a,b.b)), x=X(k);
-    const link=k<bars.length-1?`<line x1="${(x+bw).toFixed(1)}" x2="${(x+bw+gap).toFixed(1)}" y1="${Y(b.b).toFixed(1)}" y2="${Y(b.b).toFixed(1)}" class="cb-step-link"/>`:'';
-    return `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${bw}" height="${Math.max(2,y2-y1).toFixed(1)}" rx="4" class="cb-step-bar ${cls(b)}"><title>${b.lab} ${lab(b)}</title></rect>`
-      +`<text x="${(x+bw/2).toFixed(1)}" y="${(y1-8).toFixed(1)}" text-anchor="middle" class="cb-step-val">${lab(b)}</text>`
-      +`<text x="${(x+bw/2).toFixed(1)}" y="${H-6}" text-anchor="middle" class="cb-step-lab">${b.lab}</text>`+link;
-  }).join('');
   const ch=st.end-st.start, tot=Math.abs(st.flow)+Math.abs(st.market);
   const share=v=>tot>0?Math.round(Math.abs(v)/tot*100):0;
   return `<section class="cb-panel pro-p pro-c4 cb-step-card" data-k="steps">${head}
-    <div class="cb-step-grid"><svg viewBox="0 0 ${W} ${H}" class="cb-step-svg" role="img" aria-label="${m0}월 말 ${cbDisp(st.start)}에서 넣은 돈 ${lab(bars[1])}, 값 변동 ${lab(bars[2])}로 오늘 ${cbDisp(st.end)}">${g}</svg>
+    <div class="cb-step-grid">${cbMonthStepsSvg(st,m0)}
       <div class="cb-step-side"><div>${ch>=0?'늘어난':'줄어든'} 금액 <b class="cb-num" style="${cbUpDn(ch)}">${cbSignDisp(ch)}</b></div>
         <div>움직임 중 ${st.flow>=0?'넣은 돈':'뺀 돈'} <b class="cb-num">${share(st.flow)}%</b> · ${st.market>=0?'값이 오른 몫':'값이 내린 몫'} <b class="cb-num">${share(st.market)}%</b></div>
         <small>넣은 돈 = 수량이 바뀐 만큼(현금 포함, 받은 배당도 섞임) · 수익률 아님 · 막대 바닥은 0원 아님</small></div></div></section>`;

@@ -165,7 +165,7 @@ vm.runInContext(extractFunction(scriptSource, 'allocateDividendTax'), context)
 vm.runInContext(extractFunction(workspacePagesSource, 'cbEmptyHtml'), context)
 // 매크로 비중 제안 카드는 test_macro_tilt.mjs 가 본다 — 여기서는 자리만
 context.mtlCardHtml = ownerF => `<div class="cb-panel fin-section mtl">매크로 비중 제안 · ${ownerF || '가구 전체'}</div>`
-for (const name of ['finRetireHtml', 'finNewMoneyBarHtml', 'finNewMoneyInput', 'finNewMoneyUpdate', 'finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalDday', 'finGoalTone', 'finGoalLinkLabel', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalRowHtml', 'finGoalContext', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
+for (const name of ['finRetireHtml', 'finNewMoneyBarHtml', 'finNewMoneyInput', 'finNewMoneyUpdate', 'finMobileNote', 'finGoalFind', 'finSnapshotKind', 'finSnapshotNumber', 'finSnapshotInvestment', 'finSnapshotOwnerInvestment', 'finNwSeries', 'finNwStats', 'finNwCoverage', 'finNwCoverageNote', 'finNwChartSize', 'finNwChartFit', 'finNwChartSvg', 'finInvestTrendCard', 'finGoalCurrent', 'finGoalAllocate', 'finGoalMonthlyDca', 'finGoalStatus', 'finGoalRows', 'finGoalDday', 'finGoalTone', 'finGoalLinkLabel', 'finGoalHeroHtml', 'finMcRng', 'finGoalMonteCarlo', 'finGoalVol', 'finMcTone', 'finGoalMcRows', 'finGoalMcChartSvg', 'finGoalMcHtml', 'finGoalRowHtml', 'finGoalContext', 'finAccountDiagnostics', 'finAccountTree', 'finTreeHtml', 'finAccountTreeHtml', 'finSellKind', 'finTaxAwareSellPlan', 'finTaxAwareSellHtml', 'cbRenderPlan', 'finFreshAge', 'finDataStatusRows', 'cbRenderDataStatus', 'finSaveAndRender']) {
   vm.runInContext(extractFunction(financeSource, name), context)
 }
 assert.equal(Math.round(context.finNwStats([{ v: 100 }, { v: 80 }]).mdd), -20, '양수 순자산은 기존 MDD 계산 유지')
@@ -241,7 +241,7 @@ assert.doesNotMatch(financeSource, /function finGoalAllocation|FIN_GOAL_BUCKET_M
   const rows = list.split('class="fin-goal-row" role="listitem"').slice(1)
   assert.deepEqual(rows.map(r => (r.match(/<\/i>([^<]+)<\/b><small>/) || [])[1]), ['직접 입력 목표', '미국 목표', '지난 목표', '달성 목표', '기한 없는 목표'], '길 위 목표는 기한 순, 그 뒤에 기한 지난 목표 → 기한 없는 목표')
   const [manualRow, usRow, pastRow, doneRow, undatedRow] = rows
-  assert.match(usRow, new RegExp(`<small>[^<]* · ${usStatus.label}<span class="fin-goal-row-due">`), '판정은 이름 아래 글자 한 번')
+  assert.match(usRow, new RegExp(`<small>[^<]*[ \u00a0]· ${usStatus.label}<span class="fin-goal-row-due">`), '판정은 이름 아래 글자 한 번')
   assert.match(usRow, /fin-goal-row-when">2031년 11월<small>[^<]+<\/small><small>이 속도면 \d{4}년 \d{1,2}월<\/small>/, '기한 칸 — 날짜 · 남은 기간 · 지금 속도의 도달 시점(화면은 오늘 기준이라 날짜는 형식만 본다)')
   assert.match(usRow, /fin-goal-row-need">₩[\d,]+<small>\d+개월 · 지금 ₩4,000,000<\/small>/, '매달 필요 = 남은 금액 ÷ 남은 개월, 지금 적립과 나란히')
   assert.match(usRow, /aria-label="미국 목표 수정"[\s\S]*aria-label="미국 목표 삭제"/, '수정·삭제 단추는 목표 이름을 읽어 준다')

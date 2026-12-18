@@ -1765,6 +1765,39 @@ function cbTrendFit(){
     const fresh=tmp.querySelector('.pro-chart'); if(fresh) box.replaceWith(fresh);
   }
 }
+// 그림을 칸의 실제 폭으로 다시 그린다(2026-12-18 휴대폰 점검 — 성과 누적 수익률 눈금이 휴대폰 3.5px·1024px 창 7.8px,
+// 1280px 창에서 성과 '이번 달 계단' 8px·세금 그래프·차트 공부 10.5px 였다. 그린 크기 12px 아래 금지, docs/rules/ui-common.md).
+// 두 가지를 한 번에 잰다 — 넣은 뒤 칸 폭을 재서 2px 넘게 다를 때만 그 그림만 바꾼다. 숨은 화면은 폭 0 이라 건너뛰고, 창 크기가 바뀌면 다시 잰다.
+//  ① 프로 그래프 .pro-chart[data-chart]: _cbProCharts[key].redraw(w) 가 .pro-chart 를 통째로 돌려준다(구간 재기 버튼은 그림 앞이라 그대로 — cbTrendFit 과 같은 방식).
+//  ② 그 밖의 그림 svg[data-fit="key"]: _cbSvgFit[key] = {W, redraw:w=>svg 문자열, after?:svg=>…}. 폭은 svg 자신(width 100%)을 잰다 —
+//     휴대폰에서 옆으로 미는 그림(.cb-chart-scroll)은 최소 폭(1040·760px)이 그 폭이다. after 는 그림 밖 HTML(마우스 칸·날짜 줄)을 새 폭에 맞춘다.
+function cbChartFit(root){
+  if(typeof document==='undefined'||!root||typeof root.querySelectorAll!=='function') return;
+  root.querySelectorAll('.pro-chart[data-chart]').forEach(box=>{
+    const c=window._cbProCharts&&window._cbProCharts[box.dataset.chart];
+    if(!c||typeof c.redraw!=='function') return;
+    const w=box.clientWidth;
+    if(w>0&&Math.abs(w-c.W)>=2){
+      const tmp=document.createElement('div'); tmp.innerHTML=c.redraw(w);
+      const fresh=tmp.querySelector('.pro-chart'); if(fresh) box.replaceWith(fresh);
+    }
+  });
+  root.querySelectorAll('svg[data-fit]').forEach(svg=>{
+    const f=window._cbSvgFit&&window._cbSvgFit[svg.dataset.fit];
+    if(!f||typeof f.redraw!=='function') return;
+    const w=Math.round(svg.getBoundingClientRect().width);
+    if(w>0&&Math.abs(w-f.W)>=2){
+      const tmp=document.createElement('div'); tmp.innerHTML=f.redraw(w);
+      const fresh=tmp.querySelector('svg'); if(!fresh) return;
+      svg.replaceWith(fresh);
+      if(typeof f.after==='function') f.after(fresh, w);
+    }
+  });
+  if(!cbChartFit._on&&typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+    cbChartFit._on=true; let q=0;
+    window.addEventListener('resize',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; cbChartFit(document); }); });
+  }
+}
 // 보유 상위 표 칸 막대(비중·수익률) — 표가 카드보다 넓어지면 막대만 접고 숫자는 그대로 둔다.
 // 표 폭은 종목 이름 길이·소유주 칸·'오늘' 값에 따라 달라 창 폭 하나로 정할 수 없다
 // (2026-12-09: 1280·1366px 창에서 막대 때문에 표가 카드 밖으로 84·27px 밀렸다). 창 크기·글꼴이 바뀌면 다시 잰다.

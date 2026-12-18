@@ -26,7 +26,7 @@ const card = finance.match(/function finGoalRowHtml[\s\S]*?\n\}/)[0];
 assert.doesNotMatch(card, /'남은 금액'|'목표 달성'/, "다 모은 목표에 '달성'을 세 번 쓰지 않는다");
 assert.match(card, /st\.key==='done'\?'다 모았어요'/, '다 모은 목표는 매달 필요 칸에 한 마디');
 assert.match(card, /st\.key==='done'\?`<i>\$\{cbDisp\(r\.target\)\}<\/i>`/, '다 모은 목표는 금액을 한 번만(모은 돈 = 목표 금액)');
-assert.match(card, /dateSays\?'':` · \$\{cbEsc\(st\.label\)\}`/, '기한 미정·기한 경과는 기한 칸이 말하므로 판정 글자를 이름 아래에 다시 쓰지 않는다');
+assert.match(card, /dateSays\?'':`(?: |\\u00a0)· \$\{cbEsc\(st\.label\)\}`/, '기한 미정·기한 경과는 기한 칸이 말하므로 판정 글자를 이름 아래에 다시 쓰지 않는다');
 assert.match(card, /st\.dca!=null\?`지금 \$\{cbDisp\(st\.dca\)\}`:''/, "값 없는 사실('지금 적립' 없음)은 그리지 않는다");
 assert.doesNotMatch(finance, /function finGoalCardHtml|function finGoalChip|function finGoalCardPlace/, '카드·판정 배지·카드 자리 계산은 없앴다');
 assert.doesNotMatch(ws, /\.fin-goal-card|\.fin-goal-chip|\.fin-goal-track|\.fin-goal-ti\b/, '목표 카드 CSS 는 남기지 않는다');

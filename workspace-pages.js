@@ -527,17 +527,18 @@ function reportBar(label,width,right,color,amount){
 }
 function reportDiffAmt(v){ return `<b class="${v<0?'rep-dn':'rep-up'}">${v>0?'+':''}${cbDisp(v)}</b>`; }
 function reportSign(p,d=1){ return (p>0?'+':'')+p.toFixed(d)+'%'; }
+// 달 이름(처음·끝)은 그림 밖 글자 줄 — 그림은 칸 폭만큼 줄어들어 SVG 안 12px 글자가 휴대폰 7.7px·PC 10px 로 작아졌다(2026-12-18).
+// 줄의 양옆 여백(.rep-trend-x 2.69% = pad 14 ÷ w 520)이 첫·끝 점 x 와 같아 글자가 예전처럼 점 아래에 선다.
 function reportTrendSvg(points){
   if(points.length<2) return '';
-  const w=520,h=190,pad=14,vals=points.map(m=>m.v),mn=Math.min(...vals),mx=Math.max(...vals),span=mx-mn||1;
-  const pts=points.map((m,i)=>[pad+i*(w-2*pad)/(points.length-1),h-30-(m.v-mn)/span*(h-30-pad)]);
+  const w=520,h=164,pad=14,vals=points.map(m=>m.v),mn=Math.min(...vals),mx=Math.max(...vals),span=mx-mn||1;
+  const pts=points.map((m,i)=>[pad+i*(w-2*pad)/(points.length-1),h-pad-(m.v-mn)/span*(h-2*pad)]);
   const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
   const a=points[0],z=points[points.length-1];
   return `<svg class="rep-trend" viewBox="0 0 ${w} ${h}" role="img" aria-label="${reportYmLabel(a.ym)}부터 ${reportYmLabel(z.ym)}까지 월말 투자자산 추이">
     <path d="${d}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-    ${pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i===pts.length-1?5.5:2.8}" fill="currentColor"/>`).join('')}
-    <text x="${pts[0][0]}" y="${h-6}" font-size="12" fill="currentColor">${Number(a.ym.slice(5))}월</text>
-    <text x="${pts[pts.length-1][0]}" y="${h-6}" font-size="12" fill="currentColor" text-anchor="end">${Number(z.ym.slice(5))}월</text></svg>`;
+    ${pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i===pts.length-1?5.5:2.8}" fill="currentColor"/>`).join('')}</svg>
+    <div class="rep-trend-x" aria-hidden="true"><span>${Number(a.ym.slice(5))}월</span><span>${Number(z.ym.slice(5))}월</span></div>`;
 }
 const REPORT_DIFF_LABEL={new:'새로 담음',more:'더 삼',less:'줄임',out:'모두 팖',split:'분할·병합으로 보임',cash:'현금'};
 function reportDiffHtml(diff, limit){

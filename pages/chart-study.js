@@ -687,7 +687,14 @@ function chsChartSvg(view){
   // 옵션 가격대가 있으면 가격 눈금 칸을 넓혀 이름표('맥스페인 360.0')를 축 옆에 붙인다(차트 위에 겹치지 않게)
   const show0 = view.show || _chsShow, opt0 = show0.ev && view.ev && view.ev.options, last0 = bars[bars.length-1].c;
   const optAny = !!opt0 && ['callWall','putWall','maxPain'].some(k=>opt0[k]>0 && Math.abs(opt0[k]/last0-1)*100 <= CHS_OPT_RANGE);
-  const n = bars.length, W = 1100, padL = 10;
+  // 좌표 폭 = 그린 폭(2026-12-18 — 1100 좌표가 1280px 창 976px 칸에서 줄어 글자 10.6px, 1024px 창·휴대폰 최소 폭 760 에서 8.3px).
+  // 처음엔 지난번 잰 폭(없으면 1100)으로 그리고 넣은 뒤 cbChartFit 이 재서 다르면 view.fitW 로 다시 그린다. 높이는 그대로.
+  // 마우스·구간 재기는 view.W 로 좌표를 바꾼다(chsHover·chsMeasureIdx·chsMeasureDraw).
+  const FIT = typeof window !== 'undefined' ? (window._cbSvgFit = window._cbSvgFit || {}) : {};
+  const W = Math.round(view.fitW || (FIT.chs && FIT.chs.W) || 1100);
+  view.W = W;
+  FIT.chs = {W, redraw: w => { view.fitW = w; return chsChartSvg(view); }};
+  const n = bars.length, padL = 10;
   // 비율 차트는 거래량이 없어 그 자리를 가격 칸이 쓴다
   // 날짜 눈금은 가격(+거래량) 칸 바로 아래 축(axY) — 보조지표(RSI·MACD)는 그 아래.
   // 2026-12-14 Eddie 'RSI, MACD, 거래량 지표의 세로 폭을 줄이고 그만큼 차트를 키워줘' — 거래량 52→40·RSI 86→62·MACD 64→48, 가격 290→350(전체 높이 그대로)
@@ -930,7 +937,7 @@ function chsChartSvg(view){
   const aria = simple ? `${F.label} 차트(간단히 보기, ${log?'로그':'선형'} 눈금) — 가격·${CHS_MA.map(m=>m.label).join('·')}·거래량·RSI` : `${F.label} 차트(${log?'로그':'선형'} 눈금) — 가격·이동평균·가우시안 채널·볼린저·거래량·RSI·MACD`;
   // RSI 14봉 평균선(노란 선)은 전부 보기에서만 — 간단히 보기는 RSI 하나와 70·30 줄만
   const rsiMaSvg = !simple && ind.rsiMa ? `<path d="${chsPath(sl(ind.rsiMa),X,Yr)}" class="chs-rsi-ma"/>` : '';
-  return `<svg viewBox="0 0 ${W} ${H}" class="chs-svg" role="img" aria-label="${aria}">
+  return `<svg viewBox="0 0 ${W} ${H}" class="chs-svg" data-fit="chs" role="img" aria-label="${aria}">
     ${prog}${xTicks}
     ${grid(pTicks, Yp, pFmt)}${axes}${optSvg}
     ${vpSvg}${srSvg}${gcSvg}${bbSvg}${avgLine}${candles}${maLines}${vpLabSvg}${sigSvg}${evSvg}${mySvg}${patSvg}${pracSvg}
@@ -948,8 +955,8 @@ function chsHover(evt, pre='chs'){
   if (!v || !tip || !line) return;
   if (!evt){ tip.hidden = true; line.style.display = 'none'; return; }
   const svg = evt.currentTarget.ownerSVGElement || evt.currentTarget.closest('svg');
-  const rect = svg.getBoundingClientRect(), scale = 1100/rect.width;
-  const x = (evt.clientX-rect.left)*scale, n = v.bars.length, step = (1100-10-(v.padR||66))/(n+(v.blank||0));
+  const VW = v.W || 1100, rect = svg.getBoundingClientRect(), scale = VW/rect.width;
+  const x = (evt.clientX-rect.left)*scale, n = v.bars.length, step = (VW-10-(v.padR||66))/(n+(v.blank||0));
   const i = Math.max(0, Math.min(n-1, Math.floor((x-10)/step)));
   const cx = 10+(i+0.5)*step; line.setAttribute('x1',cx); line.setAttribute('x2',cx); line.style.display='';
   const b = v.bars[i], g = i+v.off, prev = v.allBars[g-1], d = chsDate(b.t), cur = v.cur, frame = v.frame || 'D';
@@ -1000,8 +1007,8 @@ function chsMeasureIdx(evt, pre='chs'){
   const v = chsMeasView(pre), hit = evt.target && evt.target.closest && evt.target.closest(`${CHS_MEAS_HOST[pre]} [data-chart-hit="chs"]`);
   const svg = hit ? hit.ownerSVGElement : document.querySelector(`${CHS_MEAS_HOST[pre]} .chs-svg`);
   if (!v || !svg) return null;
-  const rect = svg.getBoundingClientRect(), x = (evt.clientX-rect.left)*1100/rect.width, n = v.bars.length;
-  const step = (1100-10-(v.padR||66))/(n+(v.blank||0));
+  const VW = v.W || 1100, rect = svg.getBoundingClientRect(), x = (evt.clientX-rect.left)*VW/rect.width, n = v.bars.length;
+  const step = (VW-10-(v.padR||66))/(n+(v.blank||0));
   return Math.max(0, Math.min(n-1, Math.floor((x-10)/step)));
 }
 function chsMeasureBind(){
@@ -1036,7 +1043,7 @@ function chsMeasureDraw(pre='chs'){
   const d1 = chsDate(v.bars[m.a].t), d2 = chsDate(v.bars[m.b].t);
   const lab1 = `${m.pct>=0?'+':'−'}${Math.abs(m.pct).toFixed(1)}% · ${m.diff>=0?'+':'−'}${chsNum(Math.abs(m.diff), v.cur)}`;
   const lab2 = `${m.bars}봉 · ${m.days.toLocaleString('ko-KR')}일 · ${d1.y!==d2.y?`${d1.y}.`:''}${d1.m}/${d1.d} → ${d1.y!==d2.y?`${d2.y}.`:''}${d2.m}/${d2.d}`;
-  const bw = 208, box = v.priceBox || {y:14, h:350}, plotR = 1100-(v.padR||66);
+  const bw = 208, box = v.priceBox || {y:14, h:350}, plotR = (v.W||1100)-(v.padR||66);
   const bx = Math.max(12, Math.min(plotR-bw-2, (x1+x2)/2-bw/2)), top = Math.min(ya, yb);
   const by = top-52 >= box.y ? top-52 : Math.min(box.y+box.h-44, Math.max(ya, yb)+10);
   g.innerHTML = `<rect x="${x1.toFixed(1)}" y="${top.toFixed(1)}" width="${(x2-x1).toFixed(1)}" height="${Math.max(1,Math.abs(yb-ya)).toFixed(1)}" class="chs-meas-box ${cls}"/>`
@@ -1508,6 +1515,7 @@ function chsPracRender(el){
       <div class="chs-reads" style="--chs-cols:${reads.length<=4?reads.length:Math.ceil(reads.length/2)}">${reads.map(r=>`<div class="chs-read is-${r.tone}"><div class="chs-read-head"><span>${r.title}</span>${r.value?`<b class="cb-num">${r.value}</b>`:''}</div><div class="chs-read-word">${r.word}</div><p>${r.text}</p>${r.note?`<small>${r.note}</small>`:''}</div>`).join('')}</div>
       <p class="chs-w-note">아래 읽기 카드는 가린 날(답하기 직전)까지의 봉으로 계산한 것입니다.</p>
     </div>`;
+  if (typeof cbChartFit==='function') cbChartFit(el);   // 그림을 칸 실제 폭으로(차트 공부 본 그림과 같은 방식)
 }
 // ── 지켜보는 종목(2026-12-05 사용자 결정 '관심 종목 · 내 보유 점검표') ──
 // 차트 공부 맨 위 카드. 탭 둘: 관심 종목(가족 공용 목록 ext_data.watchlist) · 내 보유(보유 주식·ETF 전부).
@@ -1739,5 +1747,6 @@ function cbRenderChart(){
       <div class="chs-show-row">${priceHead}<div class="chs-show-btns"><span>겹쳐 그리기</span>${sel}${measBtn}</div></div>
       ${body}
     </div>`;
+  if (typeof cbChartFit==='function') cbChartFit(el);   // 그림을 칸 실제 폭으로 — 구간 재기 상자는 다시 그린 그림 위에 그린다
   chsMeasureDraw();
 }

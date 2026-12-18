@@ -27,6 +27,33 @@ assert.match(src, /\$\{T==='trend' \? scrHeatHtml\(all, asOf, KR\) : ''\}/, '섹
 // 이번 달 계단 — 새 나눗셈 없이 reportHoldingDiff 그대로
 assert.match(src, /reportHoldingDiff\(prev\.entry\.holdings,cur\.entry\.holdings,ownerF\)[^\n]*\n  if\(!d\) return \{ym, prevYm, none:true\};\n  return \{ym, prevYm, start:d\.prevTotal, flow:d\.flow, market:d\.market, end:d\.curTotal\};/)
 
+// 이번 달 계단 그림 — 칸 폭으로 그린다(2026-12-18 휴대폰 점검: 440 좌표를 1280px 창 292px 칸에 줄이면 글자 8px).
+// 좁으면 이름표 두 줄, 같은 높이 값 글자가 겹치면 움직임 막대 값을 아래로 — 글자 상자(어림)끼리 겹치지 않는다.
+{
+  const ps = readSource('cobalt.js')
+  const s0 = ps.indexOf('function cbMonthStepsSvg('), s1 = ps.indexOf('function cbMonthStepsHtml(')
+  assert.ok(s0 >= 0 && s1 > s0, 'cbMonthStepsSvg')
+  const c3 = vm.createContext({ window: {}, cbDisp: v => '₩' + Math.round(v).toLocaleString('en-US'), shortWon: v => Math.round(v / 1e4).toLocaleString('en-US') + '만' })
+  vm.runInContext(ps.slice(s0, s1), c3)
+  const st = { start: 523456789, flow: 12000000, market: 8800000, end: 544256789 }
+  for (const W of [292, 345, 440, 755]) {
+    const svg = c3.cbMonthStepsSvg(st, 11, W)
+    assert.match(svg, new RegExp(`viewBox="0 0 ${W} \\d+" class="cb-step-svg" data-fit="steps"`), `좌표 폭 = 그린 폭 ${W}`)
+    assert.equal(c3.window._cbSvgFit.steps.W, W)
+    const vals = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)" text-anchor="middle" class="cb-step-val">([^<]*)</g)].map(m => ({ x: +m[1], y: +m[2], t: m[3] }))
+    assert.equal(vals.length, 4)
+    const tw = t => [...t].reduce((a, c) => a + (/[가-힣]/.test(c) ? 1 : /[0-9₩+−]/.test(c) ? 0.68 : 0.32) * 13, 0)
+    vals.forEach(v => { assert.ok(v.x - tw(v.t) / 2 >= 0 && v.x + tw(v.t) / 2 <= W, `값 글자가 칸 안 ${W} ${v.t}`) })
+    for (let k = 1; k < vals.length; k++) {
+      const a = vals[k - 1], b = vals[k]
+      assert.ok(Math.abs(a.y - b.y) >= 15 || Math.abs(a.x - b.x) >= (tw(a.t) + tw(b.t)) / 2, `값 글자 겹침 없음 ${W}: ${a.t} / ${b.t}`)
+    }
+    if (W < 440) assert.match(svg, /<tspan x="[\d.]+">11월 말<\/tspan><tspan x="[\d.]+" dy="14">투자자산<\/tspan>/, '좁으면 이름표 두 줄')
+    else assert.match(svg, />11월 말 투자자산</, '넓으면 한 줄')
+  }
+}
+assert.match(readSource('cobalt.js'), /function cbChartFit\(root\)\{[\s\S]*?svg\[data-fit\][\s\S]*?f\.redraw\(w\)/, '그림을 칸 폭으로 다시 그리는 한 벌')
+
 // 매일 기록의 매입원가(2026-12-06) — 불러올 때 지우지 않는다(지우면 다음 저장 때 배치가 남긴 값까지 사라진다)
 {
   const sd = readSource('script.js')
