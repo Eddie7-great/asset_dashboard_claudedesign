@@ -242,11 +242,18 @@ assert.match(
 assert.match(indexSource, /id="row-gold-name"[\s\S]*id="add-gold-name"/, '금 전용 자산명 입력 메뉴 제공')
 assert.match(scriptSource, /name=\(goldName&&goldName\.value\.trim\(\)\)\|\|'금'/, '입력한 금 자산명을 저장')
 assert.doesNotMatch(indexSource, /class="login-logo"/, '로그인 창의 의미 없는 가 로고 제거')
-assert.match(indexSource, /class="sidebar-tools" role="group"[\s\S]*id="sidebar-refresh-btn"[\s\S]*?class="footer-btn-label">새로고침<\/span>[\s\S]*id="sidebar-privacy-btn"[\s\S]*id="sidebar-layout-btn"/, '좌하단 도구 셋은 한 줄 3칸(새로고침 · 금액 가리기 · 모바일)')
-assert.match(styleSource, /\.sidebar-tools\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/, '사이드바 도구는 3칸 격자')
-assert.match(indexSource, /id="sidebar-layout-btn"[\s\S]*id="sidebar-layout-label"[^>]*>모바일<\/span>/, '새로고침 아래 PC·모바일 전환 버튼 배치')
+// 좌하단 도구 넷은 아이콘만 한 줄 4칸(사용자 결정 2026-12-18) — 테마 · 새로고침 · 금액 가리기 · 모바일, 이름은 aria-label
+assert.match(indexSource, /class="sidebar-tools" role="group"[^>]*>\s*<button[^>]*id="sidebar-theme-btn"[\s\S]*?id="sidebar-refresh-btn"[^>]*aria-label="새로고침"[\s\S]*?id="sidebar-privacy-btn"[^>]*aria-label="금액 가리기"[\s\S]*?id="sidebar-layout-btn"[^>]*aria-label="모바일 화면으로 보기"/, '좌하단 도구 넷은 한 줄(테마 · 새로고침 · 금액 가리기 · 모바일)')
+{
+  const tools = indexSource.match(/<div class="sidebar-tools"[\s\S]*?<\/div>/)[0]
+  assert.equal((tools.match(/<button /g) || []).length, 4, '도구 줄 버튼 넷')
+  assert.doesNotMatch(tools, /footer-btn-label/, '도구 줄은 글자 없이 아이콘만')
+  for (const b of tools.match(/<button [^>]*>/g)) assert.match(b, /type="button"[\s\S]*aria-label="[^"]+"[\s\S]*|aria-label="[^"]+"[\s\S]*type="button"/, '아이콘 버튼마다 이름(aria-label)')
+}
+assert.match(styleSource, /\.sidebar-tools\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/, '사이드바 도구는 4칸 격자')
+assert.match(styleSource, /#sidebar-layout-btn\[data-to="pc"\] \.footer-ico-phone,#sidebar-layout-btn:not\(\[data-to="pc"\]\) \.footer-ico-pc\{display:none\}/, 'PC·모바일 전환 아이콘은 갈 버전')
 assert.match(scriptSource, /function toggleLayoutPreview\(\)[\s\S]*openLayoutPreview\(isMobileLayout\(\)\?'desktop':'mobile'\)/, '현재 화면 폭에 맞춰 반대 버전 미리보기 전환')
-assert.match(scriptSource, /mobilePreview[\s\S]*desktopPreview[\s\S]*sidebar-layout-label/, '미리보기 안에서는 전환 버튼 문구를 반대 버전으로 변경')
+assert.match(scriptSource, /mobilePreview[\s\S]*desktopPreview[\s\S]*function _updateLayoutPreviewLabel\(\) \{[\s\S]*sidebar-layout-btn[\s\S]*btn\.dataset\.to=toPc\?'pc':'mobile';[\s\S]*setAttribute\('aria-label',name\)/, '미리보기 안에서는 전환 버튼 아이콘·이름을 반대 버전으로 변경')
 assert.match(scriptSource, /초기 대시보드 렌더가 그 해시를 덮어쓰지 않게[\s\S]*navResolve\(requestedView\):requestedView\)!==normalized/, '기존 별칭을 해석한 뒤 모바일 미리보기의 페이지 해시를 유지')
 assert.match(styleSource, /\.layout-preview-overlay\.mode-mobile \.layout-preview-stage\{width:390px[\s\S]*\.mode-desktop \.layout-preview-stage\{width:1280px/, '미리보기 iframe에 실제 모바일·PC 반응형 폭 적용')
 assert.match(cobaltSource, /<div class="cb-thead cb-div-head">\s*<span>\$\{cbSortBtn\('div','owner','소유주','text'\)\}<\/span><span class="cb-div-c-name">\$\{cbSortBtn\('div','name','종목','text'\)\}<\/span>[\s\S]*<span class="cb-div-c-flag">\$\{cbFlagSvg\(x,15\)\}<\/span>/, "배당 관리: 머리글 '종목'은 국기 칸부터 시작하고 행의 국기 칸은 유지")

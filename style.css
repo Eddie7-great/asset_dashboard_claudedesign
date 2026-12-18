@@ -288,12 +288,15 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .footer-btn{width:100%;padding:8px 10px;border-radius:var(--r-md);border:1px solid var(--border-dark);background:var(--acc-soft);color:var(--t1);font-family:inherit;font-weight:700;font-size:var(--fs-cap);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:all var(--dur-fast) var(--ease-out)}
     .footer-btn:hover{background:var(--acc-soft2)}
     .footer-btn.active{background:var(--acc-soft2);border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
-    .sidebar-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-    .sidebar-tools .footer-btn{flex-direction:column;gap:3px;padding:7px 2px;min-height:52px;line-height:1.2}
-    .footer-btn-ico{display:inline-flex}.footer-btn-ico svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-    .footer-btn-label{font-size:var(--fs-cap);font-weight:700;text-align:center;word-break:keep-all}
+    /* 화면 도구 넷(테마·새로고침·금액 가리기·모바일)은 아이콘만 한 줄 4칸(사용자 결정 2026-12-18) — 이름은 aria-label·말풍선 */
+    .sidebar-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+    .sidebar-tools .footer-btn{padding:0;min-height:34px}
+    .footer-btn-ico{display:inline-flex}.footer-btn-ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
     /* 금액 가리기 켜짐 = 눈에 사선 */
     .footer-ico-slash{display:none}#sidebar-privacy-btn.active .footer-ico-slash{display:inline}
+    /* 테마 아이콘 = 지금 테마(해 라이트·달 다크), 화면 버전 아이콘 = 갈 버전(휴대폰·PC) */
+    .footer-ico-moon,body[data-theme="dark"] .footer-ico-sun{display:none}body[data-theme="dark"] .footer-ico-moon{display:inline}
+    #sidebar-layout-btn[data-to="pc"] .footer-ico-phone,#sidebar-layout-btn:not([data-to="pc"]) .footer-ico-pc{display:none}
     body.amount-privacy input[inputmode="numeric"],
     body.amount-privacy input[inputmode="decimal"]{-webkit-text-security:disc}
     body.amount-privacy canvas,
@@ -308,7 +311,6 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .layout-preview-overlay.mode-desktop .layout-preview-stage{width:1280px;height:900px;max-width:none;max-height:none;border-radius:0;overflow:visible;flex:0 0 auto}
     .layout-preview-overlay.mode-desktop .layout-preview-frame{width:1280px;height:900px}
     /* 세그먼트 컨트롤 (테마 선택) */
-    .side-seg-label{font-size:var(--fs-micro);letter-spacing:.1em;color:var(--t3);margin:0 3px 5px}
     .side-seg{display:flex;gap:4px;background:var(--inner-bg);border:1px solid var(--border-dark);border-radius:var(--r-md);padding:3px}
     .side-seg-btn{flex:1;text-align:center;padding:5px 0;border-radius:var(--r-sm);font-size:var(--fs-micro);font-weight:700;cursor:pointer;color:var(--t3);border:none;background:transparent;font-family:inherit;transition:background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out)}
     .side-seg-btn:hover{color:var(--t1)}
@@ -328,11 +330,6 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
     .menu-col .sidebar-footer{border-top-color:var(--side-line)}
     .menu-col .footer-btn{background:var(--side-inner);border-color:var(--side-line);color:var(--side-tx)}
     .menu-col .footer-btn:hover,.menu-col .footer-btn.active{background:var(--side-hover);border-color:var(--side-mut);box-shadow:none}
-    .menu-col .side-seg-label{color:var(--side-dim)}
-    .menu-col .side-seg{background:var(--side-inner);border-color:var(--side-line)}
-    .menu-col .side-seg-btn{color:var(--side-dim)}
-    .menu-col .side-seg-btn:hover{color:var(--side-tx)}
-    .menu-col .side-seg-btn.active{background:var(--side-active-bg);color:var(--side-active-tx)}
     .menu-col .footer-status-btn,.menu-col .footer-status-go{color:var(--side-dim)}
     .menu-col .footer-status-btn:hover,.menu-col .footer-status-btn.active{background:var(--side-hover);color:var(--side-tx)}
     .content-area{position:relative;overflow-y:auto;overflow-x:auto;padding-right:5px;height:100%;min-width:0}

@@ -225,15 +225,13 @@ function _restoreAmountTree(root){
     _amountPrivacyMutating = false;
   }
 }
+// 사이드바 금액 가리기 버튼(아이콘만) — 켜짐은 aria-pressed·눈에 빗금(.footer-ico-slash)·말풍선, 이름(aria-label)은 '금액 가리기' 그대로
 function _updateAmountPrivacyButton(){
   const btn = document.getElementById('sidebar-privacy-btn');
-  const label = document.getElementById('sidebar-privacy-label');
-  if (btn) {
-    btn.classList.toggle('active', _amountPrivacyEnabled);
-    btn.setAttribute('aria-pressed', String(_amountPrivacyEnabled));
-    btn.title = _amountPrivacyEnabled ? '가려진 금액 다시 표시' : '공유할 때 화면의 금액 숨기기';
-  }
-  if (label) label.textContent = _amountPrivacyEnabled ? '금액 보이기' : '금액 가리기';
+  if (!btn) return;
+  btn.classList.toggle('active', _amountPrivacyEnabled);
+  btn.setAttribute('aria-pressed', String(_amountPrivacyEnabled));
+  btn.title = _amountPrivacyEnabled ? '금액을 가리는 중 · 누르면 다시 보이기' : '공유할 때 화면의 금액 숨기기';
 }
 function _applyAmountPrivacy(){
   document.body?.classList.toggle('amount-privacy', _amountPrivacyEnabled);

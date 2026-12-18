@@ -17,7 +17,7 @@ assert.doesNotMatch(style + ws, /\.layout\s*\{\s*grid-template-columns:\s*[1-9]\
 assert.match(ws, /\.menu-col>\*\{box-sizing:border-box;width:calc\(var\(--side-col\) - 22px\);flex-shrink:0\}/);
 assert.match(ws, /\.side-collapse-btn\{position:fixed;top:50%;left:calc\(var\(--layout-pad\) \+ var\(--side-col\) - 8px\);/);
 assert.match(ws, /\.qf\{[^}]*left:calc\(50% \+ \(var\(--side-col\) \+ var\(--layout-pad\)\) \/ 2\);[^}]*max-width:calc\(100vw - var\(--side-col\) - var\(--layout-pad\) \* 3 - 24px\);/, '빠른 찾기 창은 본문 가운데');
-assert.match(ws, /@media\(min-width:769px\) and \(max-width:1100px\)\{\s*\.sidebar-tools\{gap:4px\}\s*\.sidebar-tools \.footer-btn\{padding-left:1px;padding-right:1px\}\s*\.menu-col \.side-rates\{padding-left:10px;padding-right:10px\}\s*\}/, '좁은 칸에서 도구 줄·환율 상자 여백');
+assert.match(ws, /@media\(min-width:769px\) and \(max-width:1100px\)\{\s*\.menu-col \.side-rates\{padding-left:10px;padding-right:10px\}\s*\}/, '좁은 칸에서 환율 상자 여백(도구 줄은 아이콘만이라 그대로 들어간다)');
 
 // 환율 줄: 넘치면 값만 다음 줄 오른쪽(금 kg 처럼 긴 값) — 잘리지 않는다
 assert.match(style, /\.side-rate-row\{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 6px\}/);

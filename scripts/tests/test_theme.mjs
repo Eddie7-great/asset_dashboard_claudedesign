@@ -39,12 +39,16 @@ assert.equal(run({ theme: 'navy', themeV: '4' }).theme, 'default', '알 수 없�
 // 다크이 어두운 바탕이다 (차트 색 분기)
 assert.match(script, /function isDarkTheme\(\) \{\s*return document\.body\.getAttribute\('data-theme'\) === 'dark';/);
 // 테마 버튼은 사이드바·로그인 화면 두 곳 — 선택 표시는 _syncThemeButtons 한 곳에서 맞춘다
-assert.match(script, /function _syncThemeButtons\(mode\)\{[\s\S]*\['theme-seg-','login-theme-'\]/);
+// 로그인 = 라이트·다크 두 칸, 사이드바 = 아이콘 하나로 라이트 ↔ 다크(사용자 결정 2026-12-18 — 아이콘은 지금 테마, 이름·말풍선만 JS)
+assert.match(script, /function _syncThemeButtons\(mode\)\{[\s\S]*'login-theme-'[\s\S]*sidebar-theme-btn[\s\S]*btn\.title = `지금 \$\{cur\} · 누르면 \$\{next\}로`;[\s\S]*'aria-label', `테마 바꾸기 — 지금 \$\{cur\}`/);
+assert.match(script, /function toggleTheme\(\)\{\s*setTheme\(_nextTheme\(document\.body\.getAttribute\('data-theme'\) \|\| 'default'\)\);/);
 {
   const html = fs.readFileSync(new URL('index.html', root), 'utf8');
-  for (const pre of ['theme-seg-', 'login-theme-']) {
-    assert.match(html, new RegExp(`id="${pre}default" onclick="setTheme\\('default'\\)" aria-pressed="true">라이트</button>[\\s\\S]*?id="${pre}dark" onclick="setTheme\\('dark'\\)" aria-pressed="false">다크</button>`), pre + ' 라이트·다크 버튼');
-  }
+  assert.match(html, new RegExp(`id="login-theme-default" onclick="setTheme\\('default'\\)" aria-pressed="true">라이트</button>[\\s\\S]*?id="login-theme-dark" onclick="setTheme\\('dark'\\)" aria-pressed="false">다크</button>`), '로그인 라이트·다크 버튼');
+  assert.doesNotMatch(html, /theme-seg-/, '사이드바 두 칸 테마 고르기는 없앴다(아이콘 하나로)');
+  assert.match(html, /id="sidebar-theme-btn"[^>]*onclick="toggleTheme\(\);"|onclick="toggleTheme\(\);"[^>]*id="sidebar-theme-btn"/, '사이드바 테마 버튼은 라이트 ↔ 다크');
+  assert.match(html, /id="sidebar-theme-btn"[^>]*><span class="footer-btn-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><g class="footer-ico-sun">[\s\S]*?<path class="footer-ico-moon"/, '해(라이트)·달(다크) 아이콘 둘 다 두고 CSS 가 고른다');
+  assert.match(style, /\.footer-ico-moon,body\[data-theme="dark"\] \.footer-ico-sun\{display:none\}body\[data-theme="dark"\] \.footer-ico-moon\{display:inline\}/, '아이콘 = 지금 테마');
   assert.match(html, /<div class="side-seg login-theme" role="group" aria-label="화면 테마">\s*<button type="button"/, '로그인 화면 테마 버튼은 폼 제출을 하지 않는다(type=button)');
   assert.doesNotMatch(html + style + ws, /data-theme="navy"|theme-seg-navy|>네이비</, '네이비 테마 블록·버튼은 남기지 않는다(옛 저장값 옮기기만 navy 를 안다)');
 }
