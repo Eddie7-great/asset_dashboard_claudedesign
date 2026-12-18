@@ -321,6 +321,25 @@ function finNwStats(series){
   return {first,last,change:last-first,pct:first>0?(last/first-1)*100:null,mdd,
     min:Math.min(...values), max:Math.max(...values)};
 }
+// 그림 폭 = 칸의 실제 폭(2026-12-18 휴대폰 점검) — 1100 좌표 그림을 휴대폰에서 680px 로 옆으로 밀게 두어 눈금 글자가 7.4px 였고
+// 최근 날짜는 밀어야 보였다. 처음엔 휴대폰 창 폭 − 56·PC 1100 으로 그리고 finNwChartFit 이 칸 폭을 재서 다시 그린다. PC 높이는 예전 비율.
+function finNwChartSize(fitW){
+  const narrow=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width:768px)').matches;
+  const w=fitW>0?Math.round(fitW):narrow?Math.max(300,(Number(window.innerWidth)||390)-56):1100;
+  return {w, h:narrow?180:Math.round(200*w/1100)};
+}
+function finNwChartFit(root){
+  if(!root||typeof root.querySelector!=='function') return;
+  const box=root.querySelector('.fin-nw-chart-canvas'), a=window._finNwArgs;
+  if(box&&a&&Array.isArray(a.series)){
+    const w=box.clientWidth, wrap=box.closest('.fin-nw-chart-scroll');
+    if(w>0&&wrap&&Math.abs(w-a.w)>=2){ const sz=finNwChartSize(w); wrap.outerHTML=finNwChartSvg(a.series,sz.w,sz.h); }
+  }
+  if(!finNwChartFit._on&&typeof window.addEventListener==='function'){
+    finNwChartFit._on=true; let q=0;
+    window.addEventListener('resize',()=>{ if(!q) q=requestAnimationFrame(()=>{ q=0; finNwChartFit(document.getElementById('cb-perf2')); }); });
+  }
+}
 function finNwChartSvg(series,w,h){
   if(series.length<2) return `<div class="fin-empty">추이를 그리려면 스냅샷이 2일치 이상 필요합니다. 앱을 열 때와 매일 자동 기록 배치가 하루 1건씩 쌓습니다. (현재 ${series.length}건)</div>`;
   const vals=series.map(p=>p.v);
@@ -340,14 +359,14 @@ function finNwChartSvg(series,w,h){
   const up=series[series.length-1].v>=series[0].v;
   const stroke=up?'var(--up)':'var(--dn)';
   const area=`${line} L${(padL+(series.length-1)*dx).toFixed(1)},${(h-8).toFixed(1)} L${padL.toFixed(1)},${(h-8).toFixed(1)} Z`;
-  const every=Math.max(1,Math.ceil(series.length/6));
+  const every=Math.max(1,Math.ceil(series.length/(w<560?4:6)));
   const ticks=series.map((p,i)=>({p,i})).filter(x=>x.i%every===0||x.i===series.length-1)
     .map(x=>`<text x="${(padL+x.i*dx).toFixed(1)}" y="${h+11}" style="fill:var(--dim)" font-size="12" text-anchor="middle">${cbEsc(String(x.p.date||'').slice(5).replace('-','/'))}</text>`).join('');
   const hit=series.map((p,i)=>{
     const left=Math.max(0,padL+i*dx-dx/2), width=Math.min(dx,w-left);
     return `<rect data-chart-hit="finNw:${i}" x="${left.toFixed(1)}" y="0" width="${width.toFixed(1)}" height="${h}" fill="transparent" style="cursor:crosshair;touch-action:pan-x pan-y" onmousemove="finNwHover(event,${i})"></rect>`;
   }).join('');
-  window._finNwHover=series; window._finNwPts=pts;
+  window._finNwHover=series; window._finNwPts=pts; window._finNwArgs={series,w,h};
   // 가이드선·마커는 SVG 안에 둔다 — 성과 차트처럼 HTML 오버레이로 하면 viewBox 의
   // padL/padR 을 퍼센트로 다시 계산해야 하는데, 여기서는 이미 정확한 좌표를 알고 있다.
   const guide=`<line id="fin-nw-guide" x1="0" x2="0" y1="0" y2="${h}" style="stroke:var(--acc);stroke-dasharray:3 3;display:none" stroke-width="1"></line>`
@@ -415,7 +434,7 @@ function finInvestTrendCard(){
       <div><small>스냅샷</small><b>${series.length}일</b></div>
     </div>`:''}
     ${finNwCoverageNote(cov)}
-    ${finNwChartSvg(series,1100,200)}
+    ${(sz=>finNwChartSvg(series,sz.w,sz.h))(finNwChartSize())}
     ${typeof finInvestFlowHtml==='function'?finInvestFlowHtml(ownerF):''}
     <small class="fin-callout">주식·ETF·가상화폐·금·현금 평가액 합계입니다. 부동산·부채는 포함하지 않습니다 · 증감에는 시세 변동과 추가 입금이 함께 섞여 있어 수익률이 아닙니다 · 기록은 앱을 연 날과 매일 자동 기록 배치(평일·주말 KST 16:40)가 남깁니다</small>
   </div>`;
@@ -757,9 +776,12 @@ function finGoalRowHtml(r, n=0, k=0, now=new Date()){
   const amount=st.key==='done'?`<i>${cbDisp(r.target)}</i>`:`<i>${cbDisp(r.cur)}</i> / <i>${cbDisp(r.target)}</i>`;
   const need=st.key==='done'?'다 모았어요':st.need==null?'—':cbDisp(st.need);
   const needSub=st.key==='done'?'':[st.months?`${st.months}개월`:'',st.dca!=null?`지금 ${cbDisp(st.dca)}`:''].filter(Boolean).join(' · ');
-  const due=dated?`${when} · ${finGoalDday(r,now)}`:when;
+  // 이름 아래 기한 줄 — 날짜·남은 기간은 한 덩어리로 꺾이지 않게(휴대폰에서 '2034년 / 3월'로 끊겼다, 2026-12-18)
+  const nb=t=>String(t).replace(/ /g,'\u00a0');
+  // 줄바꿈은 '·' 뒤에서만 — 앞 띄어쓰기를 붙여 두면 다음 줄이 '·' 로 시작하지 않는다(휴대폰 '· 이 속도면 …', 2026-12-18)
+  const due=dated?`${nb(when)}\u00a0· ${nb(finGoalDday(r,now))}`:when;
   return `<div class="fin-goal-row" role="listitem" style="--c:${finGoalTone(st)};--k:${k}">
-    <div class="fin-goal-row-name"><b>${n?`<i class="fin-goal-n">${n}</i>`:''}<i class="fin-goal-dot" aria-hidden="true"></i>${name}</b><small>${cbEsc(finGoalLinkLabel(g))}${dateSays?'':` · ${cbEsc(st.label)}`}<span class="fin-goal-row-due"> · ${due}${arrive?` · 이 속도면 ${arrive}`:''}</span></small></div>
+    <div class="fin-goal-row-name"><b>${n?`<i class="fin-goal-n">${n}</i>`:''}<i class="fin-goal-dot" aria-hidden="true"></i>${name}</b><small>${cbEsc(finGoalLinkLabel(g))}${dateSays?'':`\u00a0· ${cbEsc(st.label)}`}<span class="fin-goal-row-due">\u00a0· ${due}${arrive?`\u00a0· ${nb('이 속도면 '+arrive)}`:''}</span></small></div>
     <div class="fin-goal-row-when">${when}<small>${left}</small>${arrive?`<small>이 속도면 ${arrive}</small>`:''}</div>
     <div class="fin-goal-row-pct"><div class="fin-meter"><i class="is-${st.key}" style="width:${r.pct}%"></i></div><b>${r.pct.toFixed(0)}%</b></div>
     <div class="fin-goal-row-amt">${amount}</div>
@@ -831,8 +853,11 @@ function finGoalMcRows(rows, muPct, now=new Date()){
   });
 }
 function finMcTone(p){ return p>=.8?'is-good':p>=.5?'is-mid':'is-low'; }
-function finGoalMcChartSvg(x){
-  const W=560,H=230,T=12,B=26,R=14, mc=x.mc, pts=mc.pts, target=x.r.target;
+// 좌표 폭 = 그린 폭(2026-12-18 — 560 좌표가 1280px 창 513px 칸에서 줄어 글자 11px). 처음엔 560, 넣은 뒤 cbChartFit 이 칸 폭으로 다시 그린다.
+// 높이는 560 보다 넓으면 예전 비율(230 × 폭/560), 좁으면 230.
+function finGoalMcChartSvg(x, fitW){
+  const W=fitW>0?Math.round(fitW):560, H=W>560?Math.round(230*W/560):230, T=12,B=26,R=14, mc=x.mc, pts=mc.pts, target=x.r.target;
+  if(typeof window!=='undefined') (window._cbSvgFit=window._cbSvgFit||{}).mc={W, redraw:w=>finGoalMcChartSvg(x,w)};
   const top=Math.max(target, ...pts.map(p=>p.p90))*1.05;
   const step=(()=>{ const raw=top/4, mag=Math.pow(10,Math.floor(Math.log10(raw))); const n=raw/mag; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*mag; })();
   const ticks=cbAxisTicks(0, Math.ceil(top/step)*step, step);
@@ -843,7 +868,7 @@ function finGoalMcChartSvg(x){
   const band=pts.map((p,i)=>`${i?'L':'M'}${X(p.m).toFixed(1)},${Y(p.p90).toFixed(1)}`).join(' ')+' '+pts.slice().reverse().map(p=>`L${X(p.m).toFixed(1)},${Y(p.p10).toFixed(1)}`).join(' ')+' Z';
   const now=new Date(), ym=m=>{ const d=new Date(now.getFullYear(),now.getMonth()+m,1); return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}`; };
   const xl=[0,Math.round(mc.months/2),mc.months].map((m,i)=>`<text x="${X(m).toFixed(1)}" y="${H-7}" font-size="12" style="fill:var(--lab)" text-anchor="${i===0?'start':i===2?'end':'middle'}">${i===0?'지금':ym(m)}</text>`).join('');
-  return `<svg class="fin-mc-svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${cbEsc(x.r.g.name)} 모의실험 범위. 목표일 가운데 경우 ${cbDisp(mc.final.p50)}, 나쁜 10% ${cbDisp(mc.final.p10)}, 좋은 10% ${cbDisp(mc.final.p90)}">
+  return `<svg class="fin-mc-svg" data-fit="mc" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${cbEsc(x.r.g.name)} 모의실험 범위. 목표일 가운데 경우 ${cbDisp(mc.final.p50)}, 나쁜 10% ${cbDisp(mc.final.p10)}, 좋은 10% ${cbDisp(mc.final.p90)}">
     ${cbAmtGridSvg(ticks, Y, L, W-R)}
     <path d="${band}" style="fill:var(--acc)" fill-opacity=".14"></path>
     <path d="${line('paid')}" fill="none" style="stroke:var(--lab)" stroke-width="1.5" stroke-dasharray="4 4"></path>
@@ -1004,6 +1029,7 @@ function cbRenderPlan(){
     <div class="fin-form-actions"><button class="primary" onclick="finGoalSubmit()">${ge?'수정 저장':'목표 추가'}</button><button onclick="finGoalCancel()">${ge?'취소':'닫기'}</button></div></div></div>`:''}
 `;  if(rebalance) finNewMoneyUpdate();
   else if(_finRetOpen&&typeof retUpdate==='function') retUpdate();
+  if(typeof cbChartFit==='function') cbChartFit(el);   // 달성 확률 그림을 칸 실제 폭으로(2026-12-18)
 }
 // 새 돈으로만 맞추기(2026-12-05 사용자 결정 — 투자 시뮬레이터의 '추가 투자 배분'을 리밸런싱 안으로 합쳤다).
 // 계산은 simCalculate(…,'gap') 그대로: 팔지 않고 월 ○만원 × ○개월의 새 돈을 매크로 제안보다 모자란 자산군에 나눈다(2026-12-10 목표 비중 → 매크로 제안). 값은 메모리에만.

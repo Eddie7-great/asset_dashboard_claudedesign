@@ -376,8 +376,9 @@ button.pro-kpi:hover>em>span:last-child{color:var(--acc-tx)}
 }
 .pro-perf .cb-perf-chart-panel{padding:0;border:0;background:none;box-shadow:none}
 .pro-perf .cb-perf-detail-panel{margin-top:10px}
-.pro-heat-wrap{overflow-x:auto}
+.pro-heat-scroll{overflow-x:auto}
 .pro-heat{min-width:640px}
+.pro-heat-lab{display:none}   /* 휴대폰만 — 연도 칸을 옆으로 미는 칸 밖에(휴대폰 다듬기 블록) */
 .pro-heat th,.pro-heat td{padding:6px 3px;text-align:center}
 .pro-heat td{font-size:var(--fs-cap);font-weight:700;border-bottom:0}
 .pro-heat td:first-child,.pro-heat th:first-child{padding-right:10px;text-align:left;color:var(--mut)}
@@ -1052,6 +1053,7 @@ button.cb-home-soon-row{width:100%;border:0;border-radius:0;background:none;font
 .rep-up{color:var(--up)}.rep-dn{color:var(--dn)}
 .rep-figure{min-width:0;color:var(--tx)}
 .rep-trend{display:block;width:100%;height:auto;overflow:visible}
+.rep-trend-x{display:flex;justify-content:space-between;margin-top:4px;padding:0 2.69%;font-size:var(--fs-cap);line-height:1.3}
 .rep-cap{margin:10px 0 0;font-size:var(--fs-cap);color:var(--lab)}
 .rep-bars{display:grid;gap:12px}
 .rep-bar{display:grid;grid-template-columns:minmax(70px,120px) minmax(0,1fr) 58px 110px;gap:10px;align-items:center;font-size:var(--fs-body)}
@@ -3252,7 +3254,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .mobile-tabbar,.mob-back,.cb-m-only{display:none}
 .mob-more{display:flex;flex-direction:column;gap:10px}
 .mob-more-sec{font-size:var(--fs-body);font-weight:700;color:var(--t2);margin:8px 2px 0}
-.mob-more-item{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;text-align:left;font:inherit;color:var(--t1);cursor:pointer}
+.mob-more-list{display:flex;flex-direction:column;padding:2px 16px}
+.mob-more-item{display:flex;align-items:center;gap:12px;width:100%;padding:11px 0;border:0;background:none;text-align:left;font:inherit;color:var(--t1);cursor:pointer}
+.mob-more-item+.mob-more-item{border-top:1px solid var(--bd)}
 .mob-more-item b{display:block;font-size:var(--fs-card);color:var(--t1)}
 .mob-more-item small{display:block;margin-top:2px;font-size:var(--fs-cap);color:var(--t2)}
 .mob-more-item em,.mob-more-status em{margin-left:auto;font-style:normal;color:var(--t3);font-size:var(--fs-card)}
@@ -3302,6 +3306,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   .cb-m-only{display:block}
   /* 홈(2026-12-06 프로 틀) — 지표 4칸(투자자산·오늘·평가손익·올해 수익률) → 확인할 것 → 추이 → 자산 배분 → 앞으로 2주(배당·리스크 칸과 보유 상위는 PC) */
   #view-cdash .pro-kpi[data-k="div"],#view-cdash .pro-kpi[data-k="risk"],#view-cdash [data-k="top"]{display:none!important}
+  /* 첫 화면에 투자자산·오늘 손익이 먼저 — 확인할 것은 그 아래 촘촘한 줄로(2026-12-18 휴대폰 다듬기) */
+  #view-cdash .pro-kpis{order:-2}
   #view-cdash [data-k="checks"]{order:-1}
   /* 보유 — 평가액·평가손익 두 카드 + 자산군 탭 + 카드 목록 */
   /* 계좌별(acct2)도 같은 지표 줄(renderPortfolio kpisOnly)이라 같은 모양 — 예전엔 세 칸(120px)에 금액이 겹쳤다(2026-12-10) */
@@ -3327,6 +3333,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   body[data-mpart="trend"] #cb-perf2>:not(.fin-trend-card),body[data-mpart="trend"] #cb-head-widgets{display:none!important}
   body[data-mpart="trend"] #cb-perf2 .fin-callout,body[data-mpart="trend"] #cb-perf2 .fin-flow-block,body[data-mpart="trend"] #cb-perf2 .fin-nw-stats>:nth-child(n+3){display:none!important}
   body[data-mpart="trend"] #cb-perf2 .fin-trend-card{margin-top:10px!important}
+  /* 투자자산 추이 카드 제목은 머리줄 제목과 같고, '이 그래프 기간' 이름표는 소유주 줄 오른쪽에 떠 있었다(2026-12-18) */
+  body[data-mpart="trend"] #cb-perf2 .fin-trend-card .fin-section-head>span:first-child,body[data-mpart="trend"] #cb-perf2 .fin-trend-tf-label,body[data-mpart="trend"] #cb-perf2 .fin-trend-tabs-sep{display:none!important}
   /* 더보기 › 리스크 = 점수 계산서 + 먼저 손볼 곳 + 남은 경고·주의 (게이지·양호·보류·고점 대비 하락·스트레스 테스트·흔들림·종목 집중도는 PC) */
   #view-risk2 .cb-dd-card,#view-risk2 .cb-stress-card,#view-risk2 #cb-volcorr,#view-risk2 .cb-risk-lt-panel,#view-risk2 .cb-risk-ok-line,#view-risk2 .cb-risk-row.is-hold,#view-risk2 .cb-risk-row-meter,#view-risk2 .cb-risk-list-head{display:none!important}
   #view-risk2 .cb-risk-focus-meter{display:none!important}
@@ -3341,6 +3349,43 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
   #view-cal2 .cal-net-card{grid-column:1/-1}
   #view-cal2 .cal-list-panel,#view-cal2 .cal-list{contain:none!important;max-height:none!important;overflow:visible!important}
 }
+
+/* ===== 휴대폰 다듬기(2026-12-18 Eddie '모바일 화면 개선') — 손가락 누름(pointer:coarse)으로 연 휴대폰 화면 점검에서 나온 것 =====
+   돌아가기 ‹ 는 머리줄 안에서 14~18px 폭으로 눌려 있었고, 지표 칸이 홀수면 마지막 칸 오른쪽 반이 비었고, 배당 '언제 얼마 받나' 머리는 세 줄이었다. */
+@media(max-width:768px){
+  #page-head .mob-back:not([hidden]){flex:none;width:36px;height:44px;margin:0 -2px 0 -8px}
+  /* 붙박이 머리줄 바탕을 불투명하게 — 97% 판 아래로 밀려 올라간 숫자(다크에서 빨간 손익)가 제목 뒤에 비쳤다. 바닥 판(--app-base) 위에 같은 판을 한 겹 */
+  .content-area>#page-head{background:linear-gradient(var(--modal-bg),var(--modal-bg)),var(--app-base)}
+  /* 홈 확인할 것 — 줄마다 손가락 누름 44px 버튼이 줄 높이를 60px 로 키웠다. 줄 36px, 누르는 범위는 줄 높이 그대로 */
+  #view-cdash .cb-home-checks{padding-bottom:10px}
+  #view-cdash .cb-home-checks .cb-home-card-head{margin-bottom:4px}
+  #view-cdash .cb-home-checks li{align-items:center;padding:0}
+  #view-cdash .cb-home-checks .cb-home-link{min-height:36px}
+  /* 작게 보이는 누름 버튼(기간·보기 24px, 달 ◀ ▶ 28px)은 보이는 크기 그대로, 누르는 범위만 40px 로 */
+  .pro-seg>button,.nav-arrow-btn{position:relative}
+  .pro-seg>button::before{content:'';position:absolute;inset:-8px 0}
+  .nav-arrow-btn::before{content:'';position:absolute;inset:-6px}
+  /* 지표 칸이 홀수(성과 7·리스크 5)면 마지막 칸은 두 칸 폭 */
+  .pro .pro-kpis>.pro-kpi:last-child:nth-child(odd){grid-column:1/-1}
+  /* 배당 '언제 얼마 받나' — '날짜별 일정 ›' 은 제목 줄 오른쪽, 빗금 설명은 그 아래 한 줄 */
+  .cb-div-hero>.pro-h>.pro-h-r{display:contents}
+  .cb-div-hero>.pro-h>.pro-h-r>.pro-link{order:1;margin-left:auto}
+  .cb-div-hero>.pro-h>.pro-h-r>span{order:2;flex-basis:100%;white-space:normal}
+  /* 목표 줄 — 수정·삭제가 없는 휴대폰은 이름·기한 줄이 줄 전체 폭(예전엔 왼쪽 3/4 에 갇혀 세 줄로 꺾였다) */
+  .fin-goal-row{grid-template-areas:"name name" "pct pct" "amt need"}
+  /* 성과 월별 수익률 — 표는 오른쪽 끝(최근 달)으로 밀어 두고(cbScrollChartsToLatest), 연도 칸은 밀리지 않는 따로 표(.pro-heat-lab)로.
+     붙박이 칸(sticky)은 바탕을 칠해야 해 유리 카드와 색이 달랐다(다크에서 어두운 띠) */
+  .pro-heat-wrap{display:flex;align-items:flex-start}
+  .pro-heat-wrap>.pro-heat-lab{display:table;flex:none;width:auto;min-width:0}
+  .pro-heat-scroll{flex:1;min-width:0}
+  .pro-heat-scroll .pro-heat th:first-child,.pro-heat-scroll .pro-heat td:first-child{display:none}
+  .pro-heat-scroll.is-cut{-webkit-mask-image:linear-gradient(90deg,transparent,black 28px);mask-image:linear-gradient(90deg,transparent,black 28px)}
+  /* 현금 흐름 '12월 보기 ›' — 손가락 누름 44px 규칙이 키운 알약 대신 작은 글자 링크, 누르는 범위만 넓게 */
+  .cf-flow-early.is-short{position:relative;min-height:0;padding:2px 0;border:0;background:none}
+  .cf-flow-early.is-short::before{content:'';position:absolute;inset:-10px -6px}
+}
+/* 목표 '매달 필요' — 머리글 줄을 숨기는 1100px 아래에서는 금액 앞에 이름을 붙인다(예전엔 '₩890,667' 만 있어 무슨 돈인지 몰랐다) */
+@media(max-width:1100px){.fin-goal-row-need:has(>small)::before{content:'매달 ';color:var(--lab);font-size:var(--fs-cap)}}
 
 /* 차트 공부 — 지지·저항 상자·신호 화살표·실적 E·옵션 가격대(2026-12-03 시안) */
 .chs-svg .chs-zone-box{stroke:none;opacity:.10}
@@ -3408,7 +3453,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--acc)}
 .cb-step-val{fill:var(--tx);font-size:var(--fs-body);font-weight:800}
 .cb-step-lab{fill:var(--mut);font-size:var(--fs-cap)}
 .cb-step-side{display:grid;gap:8px;font-size:var(--fs-body);color:var(--mut)}
-.cb-step-side b{color:var(--tx)}.cb-step-side>div:first-child b{font-size:var(--fs-card)}
+/* 금액·% 는 '+' 뒤에서 꺾이지 않게(1280px 창에서 '+ / ₩1,480,270' 로 나뉘었다, 2026-12-18) */
+.cb-step-side b{color:var(--tx);white-space:nowrap}.cb-step-side>div:first-child b{font-size:var(--fs-card)}
 .cb-step-side small{font-size:var(--fs-cap);color:var(--lab);max-width:340px}
 @media (max-width:1100px){.cb-step-grid{grid-template-columns:1fr}}
 .chs-sw.is-vp{height:8px;background:var(--acc);opacity:.45}

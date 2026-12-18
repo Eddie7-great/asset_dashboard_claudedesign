@@ -422,7 +422,10 @@ function cbTaxChartSvg(w,h,list,when){
     out+=`<rect class="cb-tax-month-hit" x="${x0.toFixed(1)}" y="${top1}" width="${(plotW/12).toFixed(1)}" height="${bot2-top1}" fill="${_cbTaxMonthFilter===m?'var(--accSoft)':'transparent'}" tabindex="0" focusable="true" role="button" aria-label="${cbEsc(monthLabel)}" onfocus="this.style.fill='var(--accSoft)'" onblur="this.style.fill='${_cbTaxMonthFilter===m?'var(--accSoft)':'transparent'}'" onmousemove="this.style.fill='var(--accSoft)';cbTaxHover(event,${m})" onmouseleave="this.style.fill='${_cbTaxMonthFilter===m?'var(--accSoft)':'transparent'}';cbTaxHide()" onclick="cbTaxMonthPick(${m})"></rect>`;
   }
   // 균일 스케일(meet) + width:100%/height:auto 로 종횡비 유지 → 텍스트가 가로로 늘어나지 않는다.
-  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto" role="group" aria-label="월별 실현손익과 소유주별 누적 예상 세액. 각 월을 선택하면 해당 내역을 필터합니다."><title>월별 실현손익과 소유주별 누적 예상 세액</title>${out}</svg>`;
+  // 좌표 폭 = 그린 폭(2026-12-18) — 처음엔 1120 으로 그리고 넣은 뒤 cbChartFit 이 칸(휴대폰은 최소 폭 1040)을 재서 그 폭으로 다시 그린다. 높이는 그대로.
+  // 높이는 1120 보다 넓으면 예전 비율(320 × 폭/1120 — 넓은 창 모양 그대로), 좁으면 320.
+  if(typeof window!=='undefined') (window._cbSvgFit=window._cbSvgFit||{}).tax={W:w, redraw:w2=>cbTaxChartSvg(w2,Math.max(320,Math.round(320*w2/1120)),list,when)};
+  return `<svg viewBox="0 0 ${w} ${h}" data-fit="tax" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto" role="group" aria-label="월별 실현손익과 소유주별 누적 예상 세액. 각 월을 선택하면 해당 내역을 필터합니다."><title>월별 실현손익과 소유주별 누적 예상 세액</title>${out}</svg>`;
 }
 // 차트 hover — 해당 월 실현손익/누적 손익/예상 세액 상세 (body 레벨 고정 툴팁 재사용)
 function cbTaxHover(ev, m){
@@ -687,6 +690,7 @@ function cbRenderTax(){
     ${cbTaxSavingPanelHtml(year)}
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('capitalGains',year):''}
     ${typeof assetTaxRuleDisclosureHtml==='function'?assetTaxRuleDisclosureHtml('taxSaving',year):''}`;
+  if(typeof cbChartFit==='function') cbChartFit(el);   // 월별 그래프를 칸 실제 폭으로(1280px 창에서 1120 좌표가 줄어 글자 10.5px 였다)
 }
 // ── 연말 절세 체크(2026-11-23, 사용자 결정) ──
 // 연금저축·퇴직연금(IRP) 세액공제 대상 납입 한도를 얼마나 채웠는지. 한도는 tax-rules.js(pensionCredit) 한 곳에서만 읽고,

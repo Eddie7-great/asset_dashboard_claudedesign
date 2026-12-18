@@ -541,6 +541,7 @@ function mobOpen(key){
 }
 function mobBack(){ switchView('more2'); }
 // 더보기 화면 — 휴대폰에서 여는 여섯 화면 + 화면 설정(서랍 메뉴를 쓰지 않으므로 테마·새로고침·금액 가리기·PC 화면·데이터 상태가 여기 있다).
+// 여섯 화면은 판 하나에 줄로(2026-12-18 — 예전엔 카드 여섯 장이라 설정이 첫 화면 아래로 밀렸다).
 function cbRenderMore(){
   const el=document.getElementById('cb-more2'); if(!el) return;
   if(typeof cbSetHead==='function') cbSetHead(null,null);
@@ -551,7 +552,7 @@ function cbRenderMore(){
   const feed=document.getElementById('feed-note')?.textContent||'';
   el.innerHTML=`<div class="mob-more">
     <div class="mob-more-sec">휴대폰에서 보는 화면</div>
-    ${MOB_MORE.map(m=>`<button type="button" class="cb-panel mob-more-item" data-mob-more="${m.key}" onclick="mobOpen('${m.key}')"><span><b>${esc(m.label)}</b><small>${esc(m.sub)}</small></span><em aria-hidden="true">›</em></button>`).join('')}
+    <div class="cb-panel mob-more-list">${MOB_MORE.map(m=>`<button type="button" class="mob-more-item" data-mob-more="${m.key}" onclick="mobOpen('${m.key}')"><span><b>${esc(m.label)}</b><small>${esc(m.sub)}</small></span><em aria-hidden="true">›</em></button>`).join('')}</div>
     <div class="mob-more-sec">화면 설정</div>
     <div class="cb-panel mob-more-set">
       <div class="mob-more-row"><span>테마</span><div class="owner-tabs" role="group" aria-label="화면 테마">${themes.map(([k,l])=>`<button type="button" class="owner-btn${k===theme?' active':''}" aria-pressed="${k===theme}" onclick="setTheme('${k}')">${l}</button>`).join('')}</div></div>

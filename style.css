@@ -1109,9 +1109,7 @@ body.using-mouse :where(a,button,input,select,textarea,[tabindex]):focus-visible
       .cb-lt-bar{min-width:56px}
       .cb-lt-detail{display:none}
       .cb-perf-detail-grid{grid-template-columns:1fr}
-      /* 한눈에 보기: 히어로 지표 2열, 월별 막대는 값 라벨 없이 높이만으로 읽는다 */
-      .fin-nw-chart-scroll{overflow-x:auto;overflow-y:hidden;padding:3px 0 7px;overscroll-behavior-inline:contain}
-      .fin-nw-chart-canvas{min-width:680px}
+      /* 투자자산 추이 그림은 칸 폭으로 다시 그린다(finNwChartFit, 2026-12-18) — 예전엔 680px 로 옆으로 밀어 눈금 글자가 7.4px 였다 */
     }
 
     /* =============================================

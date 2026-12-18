@@ -6,7 +6,8 @@
 //        [--widths 1440] [--repo <앱 폴더>] [--inject a.js,b.js] [--impeccable <detect-antipatterns-browser.js>]
 //   node scripts/screen-review/review.mjs compare --before <폴더> --after <폴더> --out <그림.png> [--view cdash] [--width 1440]
 //   node scripts/screen-review/review.mjs contrast [--views cdash,perf2] [--themes light,dark] [--repo <앱 폴더>] [--inject a.css] [--out 결과.json]
-//   node scripts/screen-review/review.mjs scan [--views ...(기본 전부)] [--widths 1440,1280,1024,390] [--themes light] — 숫자 잘림·카드 밖 넘침·12px 미만·NaN·스크립트 오류
+//   node scripts/screen-review/review.mjs scan [--views ...(기본 전부)] [--widths 1440,1280,1024,390] [--themes light] — 숫자 잘림·카드 밖 넘침·12px 미만(그림 글자는 그린 크기)·NaN·스크립트 오류
+//        768px 이하 폭은 터치 휴대폰으로 연다(누름 칸 44px 규칙이 걸린다)
 //   node scripts/screen-review/review.mjs numbers — 소유주 넷의 합 = 전체(홈·보유·배당·적립식 숫자 칸)
 //   node scripts/screen-review/review.mjs crop --views tax2 --sel ".cb-tax-summary-grid" [--widths 1440] [--max 1] [--click <선택자>] [--inject a.js] --out <폴더> — 한 부분만 잘라 찍기
 //   scan --crops <폴더> — 찾은 결함마다 카드를 잘라 찍는다
@@ -69,7 +70,10 @@ function asset(key) {
 
 async function openApp(browser, repo, width) {
   // 앱의 날짜·시각은 브라우저 지역 시간이다 — 컨테이너 기본(UTC)으로 찍으면 FOMC 19:00·'오전 05:40'처럼 한국 시간과 다르게 보인다.
-  const p = await browser.newPage({ viewport: { width, height: 1000 }, deviceScaleFactor: 1, timezoneId: 'Asia/Seoul', locale: 'ko-KR' })
+  // 휴대폰 폭(768 이하)은 진짜 휴대폰처럼 연다(2026-12-18) — 터치 화면(pointer:coarse)이라야 style.css 의 누름 칸 44px 규칙이 걸린다.
+  // 예전엔 마우스 PC 창만 390px 로 줄여 찍어 실제 휴대폰 모습(버튼 높이·'구간 재기' 줄 등)과 달랐다. 사람이 볼 캡처라 2배로 찍는다.
+  const phone = width <= 768
+  const p = await browser.newPage({ viewport: { width, height: phone ? 844 : 1000 }, deviceScaleFactor: phone ? 2 : 1, isMobile: phone, hasTouch: phone, timezoneId: 'Asia/Seoul', locale: 'ko-KR' })
   const errors = []
   p.on('pageerror', e => errors.push(e.message))
   await p.route('**/*', async r => {
@@ -122,7 +126,7 @@ async function fullShot(p, file, width) {
     document.querySelectorAll('.content-area').forEach(e => { e.style.overflow = ''; e.style.height = '' })
     const l = document.querySelector('.layout'); if (l) { l.style.height = ''; l.style.minHeight = '' }
   })
-  await p.setViewportSize({ width, height: 1000 })
+  await p.setViewportSize({ width, height: width <= 768 ? 844 : 1000 })
 }
 
 async function shot(o) {
@@ -262,6 +266,9 @@ function textOverlaps(view) {
     clips.set(el, c); return c
   }
   const turned = el => { for (let p = el, k = 0; p && k < 3; p = p.parentElement, k++) { const t = getComputedStyle(p).transform; if (t && t !== 'none' && !/^matrix\(1, 0, 0, 1,/.test(t)) return true } return false }
+  // 옆으로 미는 칸(overflow-x auto·scroll) 밖으로 밀려 나간 글자는 그 칸 밖의 글자와 겹쳐 보이지 않는다 — 다른 칸의 글자끼리는 보이는 부분만 잰다
+  // (휴대폰 성과 월별 수익률: 표를 최근 달로 밀어 두면 앞 달 칸이 왼쪽 연도 표 자리에 걸쳐 있다, 2026-12-18)
+  const xsOf = el => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { if (/(auto|scroll)/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1) return p } return null }
   const items = [], range = document.createRange()
   const walker = document.createTreeWalker(view, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -276,7 +283,7 @@ function textOverlaps(view) {
     for (const r of rs) {
       const pad = tilt || el instanceof SVGElement ? 0 : Math.max(0, (r.height - fsz) / 2)
       const b = [Math.max(r.left, c[0]), Math.max(r.top + pad, c[1]), Math.min(r.right, c[2]), Math.min(r.bottom - pad, c[3])]
-      if (b[2] - b[0] > 1 && b[3] - b[1] > 1) items.push({ el, b, h: r.height - 2 * pad })
+      if (b[2] - b[0] > 1 && b[3] - b[1] > 1) { const xs = xsOf(el), q = xs && xs.getBoundingClientRect(); items.push({ el, b, h: r.height - 2 * pad, xs, xv: q ? [Math.max(b[0], q.left), Math.min(b[2], q.right)] : [b[0], b[2]] }) }
     }
   }
   items.sort((a, b) => a.b[1] - b.b[1])
@@ -285,7 +292,8 @@ function textOverlaps(view) {
   for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length && items[j].b[1] < items[i].b[3]; j++) {
     const A = items[i], B = items[j]
     if (A.el === B.el || A.el.contains(B.el) || B.el.contains(A.el)) continue
-    const w = Math.min(A.b[2], B.b[2]) - Math.max(A.b[0], B.b[0]), h = Math.min(A.b[3], B.b[3]) - Math.max(A.b[1], B.b[1])
+    const ax = A.xs === B.xs ? [A.b[0], A.b[2]] : A.xv, bx = A.xs === B.xs ? [B.b[0], B.b[2]] : B.xv
+    const w = Math.min(ax[1], bx[1]) - Math.max(ax[0], bx[0]), h = Math.min(A.b[3], B.b[3]) - Math.max(A.b[1], B.b[1])
     if (w < 3 || h < 0.4 * Math.min(A.h, B.h)) continue
     const k = [name(A.el), name(B.el)].sort().join('|'); if (seen.has(k)) continue; seen.add(k)
     const box = A.el.closest('.cb-panel,.pro-kpi') || A.el.parentElement, q = box.getBoundingClientRect()
@@ -320,6 +328,15 @@ function scanPage() {
     if (r.right > document.documentElement.clientWidth + 2 && !inScroll(el, null)) out.push({ kind: '화면 밖', el: label(el) })
     const f = parseFloat(cs.fontSize)
     if (f < 11.5) out.push({ kind: '12px 미만', el: label(el), fs: f })
+  }
+  // 그림(SVG) 글자는 그린 크기로 잰다(2026-12-18) — viewBox 를 칸보다 넓게 잡으면 CSS 가 줄여서 12px 글자가 휴대폰 3.5px·1280px 창 8px 가 됐다
+  // (성과 누적 수익률·이번 달 계단, 세금 그래프, 차트 공부). 글자 크기 × 화면 배율(getScreenCTM). 국기·가상화폐 배지 같은 작은 아이콘은 예외(ui-common.md).
+  for (const t of view.querySelectorAll('svg text')) {
+    const s = t.ownerSVGElement
+    if (!s || !t.textContent.trim() || !vis(t)) continue
+    if (s.getAttribute('aria-hidden') === 'true' && s.getBoundingClientRect().width < 40) continue
+    const m = t.getScreenCTM(), d = parseFloat(getComputedStyle(t).fontSize) * (m ? Math.hypot(m.a, m.b) : 1)
+    if (d < 11.5) out.push({ kind: '그림 글자 12px 미만', el: `svg.${(s.getAttribute('class') || '').split(' ')[0]} "${t.textContent.trim().slice(0, 20)}"`, over: +d.toFixed(1) })
   }
   // 나란히 놓인 카드의 큰 숫자가 같은 높이에 있는가(2026-12-13 Eddie '카드 숫자 높이 들쭉날쭉') — 한 줄에 놓인 형제 카드(위 끝이 같은 것)마다
   // 가장 큰 숫자 글자를 찾아, 글자 크기가 같은 카드끼리 위 끝이 3px 넘게 다르면 센다. 세부 줄은 카드마다 첫 숫자 줄끼리 같은 방식으로 본다.
