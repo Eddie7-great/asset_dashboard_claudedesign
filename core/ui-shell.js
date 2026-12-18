@@ -37,15 +37,32 @@ function _applyThemeAttr(mode){
   if (mode === 'default') document.body.removeAttribute('data-theme');
   else document.body.setAttribute('data-theme', mode);
 }
-// 테마 고르는 버튼(사이드바 #theme-seg-*, 로그인 화면 #login-theme-*)의 선택 표시를 맞춘다
+// 화면에 보이는 테마 이름 — 키는 THEMES 와 같은 순서
+const THEME_LABELS = {default:'라이트', dark:'다크'};
+// 테마 버튼의 선택 표시를 맞춘다 — 로그인 화면 #login-theme-* 은 두 칸 고르기, 사이드바 #sidebar-theme-btn 은 아이콘 하나
+// (아이콘 = 지금 테마, CSS 가 body[data-theme] 로 해·달을 바꾼다 — 여기서는 이름·말풍선만)
 function _syncThemeButtons(mode){
-  THEMES.forEach(t => ['theme-seg-','login-theme-'].forEach(pre => {
-    const b = document.getElementById(pre + t);
+  THEMES.forEach(t => {
+    const b = document.getElementById('login-theme-' + t);
     if (!b) return;
     const selected = t === mode;
     b.classList.toggle('active', selected);
     b.setAttribute('aria-pressed', selected ? 'true' : 'false');
-  }));
+  });
+  const btn = document.getElementById('sidebar-theme-btn');
+  if (btn) {
+    const cur = THEME_LABELS[mode] || THEME_LABELS.default, next = THEME_LABELS[_nextTheme(mode)];
+    btn.title = `지금 ${cur} · 누르면 ${next}로`;
+    btn.setAttribute('aria-label', `테마 바꾸기 — 지금 ${cur}`);
+  }
+}
+function _nextTheme(mode){
+  const k = THEMES.indexOf(mode);
+  return THEMES[((k < 0 ? 0 : k) + 1) % THEMES.length];
+}
+// 사이드바 테마 버튼 — 라이트 ↔ 다크
+function toggleTheme(){
+  setTheme(_nextTheme(document.body.getAttribute('data-theme') || 'default'));
 }
 // 어두운 바탕(다크)인가 — 차트 색 분기
 function isDarkTheme() {
@@ -78,10 +95,16 @@ function _layoutPreviewMode() {
   const q=new URLSearchParams(location.search);
   return q.get('mobilePreview')==='1' ? 'mobile' : q.get('desktopPreview')==='1' ? 'desktop' : '';
 }
+// 화면 버전 전환 버튼(아이콘만) — 미리보기 안·휴대폰에서는 반대 버전(PC)으로 가는 버튼이 된다: 아이콘(data-to)·이름·말풍선을 함께 바꾼다
 function _updateLayoutPreviewLabel() {
   const mode=_layoutPreviewMode();
-  const label=document.getElementById('sidebar-layout-label');
-  if(label) label.textContent=(mode==='mobile'||(!mode&&isMobileLayout()))?'PC':'모바일';
+  const btn=document.getElementById('sidebar-layout-btn');
+  if(!btn) return;
+  const toPc=mode==='mobile'||(!mode&&isMobileLayout());
+  const name=toPc?'PC 화면으로 보기':'모바일 화면으로 보기';
+  btn.dataset.to=toPc?'pc':'mobile';
+  btn.title=name;
+  btn.setAttribute('aria-label',name);
 }
 function _layoutPreviewUrl(mode) {
   const url=new URL(location.href);
